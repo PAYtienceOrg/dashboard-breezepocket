@@ -15,6 +15,24 @@ It works for SOL, bridged BTC and ETH, tokenized US stocks (TSLA, NVDA, SPY, …
 | [backend-paytience](https://github.com/BreezePocket/backend-paytience) | PAYtience backend: the app's API. Auctions each quote across every connected market maker and routes co-signing to the winner |
 | [MM-system-breezepocket](https://github.com/BreezePocket/MM-system-breezepocket) | Market-maker desk: prices off real option markets and co-signs trades |
 
+## NEAR Intents: fund from any chain (built at NEAR HACKATHON)
+
+PAYtience settles on Solana, but most people's money sits somewhere else: USDC on Base or Arbitrum, USDT on Tron, BTC. The **Move funds** page (`/funds`) connects PAYtience to [NEAR Intents](https://docs.near-intents.org) so users can bring money in from those chains and take it back out, without installing another wallet. This was written for NEAR HACKATHON (Nov 2026).
+
+**What is live:**
+
+- **Deposit from any chain.** Pick USDC on Base, Arbitrum or Ethereum, USDT on Ethereum or Tron, BTC, or ETH. The page asks the NEAR Intents [1Click Swap API](https://docs.near-intents.org/integration/distribution-channels/1click-api/about-1click-api) for a live quote that delivers USDC (for Buy Low) or SOL (for Sell High) to the user's PAYtience wallet on Solana. It shows what arrives, the minimum after slippage, the delivery fee and NEAR Intents' own time estimate. Refunds are set to the NEAR Intents account the user's Solana key controls (NEAR Intents derives an implicit account from an ed25519 key: the public key as 64 hex characters), so nobody has to type an address on another chain.
+- **Withdraw to any chain.** The reverse quote: USDC or SOL from the Solana wallet to an address on any of those chains.
+- The other-chain routes, asset ids and decimals are read live from `GET /v0/tokens` (the two Solana legs, USDC and SOL, are fixed ids in the code), and quotes come from `POST /v0/quote`, straight from the browser. No API key is needed for dry quotes.
+
+**What is stood in on devnet:** NEAR Intents runs on mainnet only, and PAYtience is on Solana devnet with a test USDC mint. So every quote is a *dry* quote (`dry: true`: real routes and prices, no deposit address, no funds moved). **Deposit (devnet stand-in)** mints test USDC and devnet SOL from the PAYtience faucet instead of moving real money, and **Withdraw** is disabled. On mainnet the same request with `dry: false` returns the one-time deposit address to send to; nothing else in the order flow changes, because the user then places Sell High or Buy Low orders from the funded Solana wallet as before.
+
+**Try it:** run `npm install && npm run dev` and open http://localhost:5173/funds. Live quotes need no login and no backend: change the asset and amount, and paste an address on another chain into the withdraw panel to quote a withdrawal. The deposit stand-in calls the PAYtience backend's faucet, so it needs `VITE_API_URL` pointing at a running PAYtience backend; log in, press **Deposit (devnet stand-in)**, then place an order from the Earn page. The Earn order form also links here (**From another chain**).
+
+**Code:** `src/lib/intents.ts` (1Click client: routes, dry quotes, the Intents account of a Solana key, decimal-safe amounts) and `src/pages/Funds.tsx` (the page).
+
+**Next:** a backend proxy holding a 1Click partner key (stablecoin routes drop to 0.01%), live deposits with `dry: false` once the program is on mainnet, and private orders: a fresh Solana wallet per order funded through a Confidential Intents swap (`confidentiality: "basic"`), so the order can't be traced back to the user's main wallet.
+
 ---
 
 ## The problem
@@ -193,6 +211,7 @@ Endpoints the app uses: `GET /health`, `GET /expiries`, `GET /board`, `POST /rfq
 | `/vaults`, `/vault/:id` | Thesis Vaults (preview) |
 | `/dashboard` | Income, chart and positions, with **Settle** once a price is posted. `?as=<pubkey>` views any wallet read-only. |
 | `/points`, `/leaderboard` | Points, referrals and leaderboard (preview) |
+| `/funds` | Move funds: live NEAR Intents quotes to deposit from and withdraw to other chains |
 
 Key files: `src/pages/EarnDetail.tsx` (quote and open flow), `src/lib/program.ts` (on-chain client), `src/lib/mm.ts` (backend and desk client), `src/idl/` (Anchor IDL).
 

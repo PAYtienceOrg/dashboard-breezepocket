@@ -398,6 +398,9 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
           </div>
           <div className="amount-foot">
             <small className="warn" style={{ opacity: insufficient ? 1 : 0 }}>INSUFFICIENT BALANCE</small>
+            <Link className="faucet-btn" to="/funds" title="Live NEAR Intents quotes for funding this wallet from Base, Arbitrum, Ethereum, Tron or Bitcoin">
+              <small>FROM ANOTHER CHAIN</small>
+            </Link>
             {faucet?.enabled && (
               <button
                 type="button"

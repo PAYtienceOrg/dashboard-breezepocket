@@ -1453,3 +1453,35 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 }
 /* The toggle does nothing on a page that is always dark. */
 :root[data-theme="vault"] .theme-toggle { display: none; }
+
+/* Move funds: NEAR Intents deposit and withdraw quotes (pages/Funds.tsx). */
+.funds-intro { max-width: 760px; margin-top: -8px; font-size: 15px; line-height: 22px; color: var(--ink-2); }
+.funds-intro a { color: var(--accent); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.funds-form { display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 20px; }
+.funds-field { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 12px; }
+.funds-field > label, .funds-label { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.funds-muted { font-size: 13px; color: var(--ink-3); }
+.funds-amount { display: flex; align-items: center; height: 44px; border: 1px solid var(--edge); border-radius: var(--r-md); background: var(--control); }
+.funds-amount:focus-within, .funds-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.funds-amount input { flex: 1; min-width: 0; height: 100%; padding: 0 14px; border: 0; background: transparent; font-size: 18px; font-weight: 500; color: var(--ink); outline: none; }
+.funds-amount span { padding: 0 14px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.funds-input { width: 100%; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: var(--r-md); background: var(--control); font-family: var(--mono); font-size: 13px; color: var(--ink); outline: none; }
+.funds-quote { margin: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.funds-quote.is-empty { padding: 16px; font-size: 14px; color: var(--ink-3); }
+.funds-quote.is-stale { opacity: 0.6; }
+.funds-quote > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+.funds-quote > div:first-child { border-top: 0; }
+.funds-quote dt { color: var(--ink-2); }
+.funds-quote dd { margin: 0; text-align: right; font-weight: 500; }
+.funds-quote dd small { margin-left: 6px; font-weight: 400; color: var(--ink-3); }
+.funds-quote-main dd { font-size: 17px; color: var(--green); }
+.funds-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.funds-actions .btn { height: 44px; }
+.funds-note { font-size: 12px; line-height: 17px; color: var(--ink-3); }
+.funds-note code, .funds-form .notice code { padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 8%, transparent); font-family: var(--mono); font-size: 12px; }
+.funds-form .notice { margin: 0; }
+@media (max-width: 640px) {
+  .funds-form { padding: 14px 16px 16px; }
+  .funds-field { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .funds-actions .btn { flex: 1 1 100%; }
+}
