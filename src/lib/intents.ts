@@ -5,7 +5,7 @@
  * Every quote here is a "dry" quote: real routes, prices, fees and timings from the NEAR
  * Intents solvers, with no deposit address and no funds moved. PAYtience runs on Solana
  * devnet and NEAR Intents only exists on mainnet, so the deposit itself is stood in for by
- * the devnet faucet (see pages/Funds.tsx). On mainnet the same request with `dry: false`
+ * the devnet faucet (see components/OrderOptions.tsx). On mainnet the same request with `dry: false`
  * returns the one-time deposit address to send to.
  *
  * Docs: https://docs.near-intents.org/integration/distribution-channels/1click-api/quickstart/making-a-request
@@ -62,6 +62,8 @@ export type DryQuote = {
   amountIn: string
   amountInFormatted: string
   amountInUsd: string
+  /** EXACT_OUTPUT: what is actually needed. `amountIn` adds the slippage buffer on top, and any unused part is refunded. */
+  minAmountIn: string
   amountOut: string
   amountOutFormatted: string
   amountOutUsd: string
@@ -73,9 +75,13 @@ export type DryQuote = {
 }
 
 export type QuoteRequest = {
+  /** EXACT_INPUT (default): `amount` is what is sent. EXACT_OUTPUT: `amount` is what must arrive. */
+  swapType?: 'EXACT_INPUT' | 'EXACT_OUTPUT'
+  /** Basis points of price buffer; see `slippageFor`. Defaults to 100 (1%). */
+  slippageTolerance?: number
   originAsset: string
   destinationAsset: string
-  /** Base units of `originAsset`. */
+  /** Base units of `originAsset`, or of `destinationAsset` for EXACT_OUTPUT. */
   amount: string
   recipient: string
   refundTo: string
@@ -113,3 +119,21 @@ export function toBase(text: string, decimals: number): string | null {
 }
 
 export const fmtSeconds = (s: number) => (s < 90 ? `about ${Math.max(1, Math.round(s))} s` : `about ${Math.round(s / 60)} min`)
+
+const DOLLARS = new Set(['USDC', 'USDT'])
+/**
+ * The price buffer to ask for, in basis points: 0.1% between dollar stablecoins or for the same asset
+ * on two chains, 0.5% when the price can move (BTC, ETH, SOL). On an EXACT_OUTPUT quote the buffer is
+ * added to what is sent and refunded if unused, so a wide one only makes the quote look expensive.
+ */
+export const slippageFor = (from: string, to: string) => (from === to || (DOLLARS.has(from) && DOLLARS.has(to)) ? 10 : 50)
+
+/**
+ * What a quote really costs, in USD: the minimum that has to be sent, less what arrives. The buffer
+ * (`amountIn` over `minAmountIn`, in the sent asset's base units) is not a cost; unused, it comes back.
+ */
+export function quoteCost(q: DryQuote) {
+  const sentUsd = parseFloat(q.amountInUsd) * (Number(q.minAmountIn) / Number(q.amountIn))
+  const usd = Math.max(0, sentUsd - parseFloat(q.amountOutUsd))
+  return { usd, pct: sentUsd > 0 ? (usd / sentUsd) * 100 : 0, buffer: BigInt(q.amountIn) - BigInt(q.minAmountIn) }
+}

@@ -12,7 +12,6 @@ const TITLES: Record<string, string> = {
   '/dashboard': 'PAYtience | Dashboard',
   '/points': 'PAYtience | Points',
   '/leaderboard': 'PAYtience | Leaderboard',
-  '/funds': 'PAYtience | Move funds',
 }
 
 /** The browser chrome on a phone takes the colour of the frame around the page. */

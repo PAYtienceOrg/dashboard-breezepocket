@@ -12,7 +12,6 @@ import VaultDetail from './pages/VaultDetail'
 import Dashboard from './pages/Dashboard'
 import Points from './pages/Points'
 import Leaderboard from './pages/Leaderboard'
-import Funds from './pages/Funds'
 import { letterIcon } from './data/markets'
 
 // The backend can list an asset this app has no artwork for. Its icon then fails to load
@@ -36,7 +35,6 @@ function Root() {
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="points" element={<Points />} />
             <Route path="leaderboard" element={<Leaderboard />} />
-            <Route path="funds" element={<Funds />} />
             <Route path="*" element={<Earn />} />
           </Route>
         </Routes>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { PublicKey, Transaction } from '@solana/web3.js'
+import { PublicKey, Transaction, type Keypair } from '@solana/web3.js'
 import { Buffer } from 'buffer'
 import PageTitle from '../components/PageTitle'
 import Panel, { type PanelTabs } from '../components/Panel'
@@ -10,12 +10,14 @@ import { useDesk } from '../components/DeskProvider'
 import { useWallet } from '../lib/wallet'
 import { useConnection } from '../lib/connection'
 import { useBalances } from '../hooks/useBalances'
+import { CrossChainFund, PrivateOrder } from '../components/OrderOptions'
+import { derivePrivateWallet, loadPrivateState, savePrivateState, type PrivateState } from '../lib/privacy'
 import { CHAINS, SOLANA, iconFor, assetName, marketOf, marketHref, fmtPrice, fmtNum, type OptionType } from '../data/markets'
 import {
   collateralOf, priceSource, productForType, productLabel, randomNonce,
   type Board, type BoardCell, type DeskExpiry, type FaucetInfo, type Product, type Quote,
 } from '../lib/mm'
-import { buildOpenPositionTx, openedPositionPda, usdcToBase, priceToBase, baseToUsdc, fromUnits } from '../lib/program'
+import { ata, buildOpenPositionTx, openedPositionPda, usdcToBase, priceToBase, baseToUsdc, fromUnits } from '../lib/program'
 import { explorerAddr, explorerTx } from '../lib/config'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -52,9 +54,14 @@ type Flow =
   | { step: 'done'; signature: string; position: string }
   | { step: 'error'; message: string }
 
+/** A quote this close to lapsing is refreshed before anyone signs against it. */
+const QUOTE_MARGIN_MS = 10_000
+
 const friendly = (e: unknown) => {
   const m = e instanceof Error ? e.message : String(e)
   if (/User rejected|rejected the request/i.test(m)) return 'Signature request was rejected in the wallet.'
+  // Program error 0x1 inside open_position is a transfer that ran short: the market maker's side or yours.
+  if (/custom program error: 0x1\b/.test(m)) return `A transfer in this order ran short of funds: either the market maker can't post its side at this size right now, or your wallet can't. Try a smaller amount. (${m.split('\n')[0]})`
   if (/insufficient/i.test(m)) return `Insufficient balance: ${m}`
   return m
 }
@@ -161,8 +168,44 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
   const { client, health, status } = useDesk()
   const desk = health?.assets?.find((a) => a.asset === asset) ?? null
   const { connection } = useConnection()
-  const { publicKey, connected, signTransaction, login, wallet } = useWallet()
-  const balances = useBalances(undefined, assetMint)
+  const { publicKey, connected, signTransaction, signMessage, login, wallet } = useWallet()
+  // Optional sections under the amount: a private order, and funding it from another chain.
+  const [showCross, setShowCross] = useState(false)
+  // The private wallet: its tick box, number and address are remembered per main wallet; its key
+  // only lives in memory once unlocked by a signature.
+  const [priv, setPriv] = useState<PrivateState>({ on: false, index: 1, address: null })
+  const [privWallet, setPrivWallet] = useState<Keypair | null>(null)
+  const [privCreating, setPrivCreating] = useState(false)
+  const [privErr, setPrivErr] = useState<string | null>(null)
+  const mainKey = publicKey?.toBase58() ?? null
+  useEffect(() => { setPrivWallet(null); setPrivErr(null); setPriv(mainKey ? loadPrivateState(mainKey) : { on: false, index: 1, address: null }) }, [mainKey])
+  const updatePriv = (next: PrivateState) => { setPriv(next); if (mainKey) savePrivateState(mainKey, next) }
+  const showPrivate = priv.on
+  const privKey = useMemo(() => { try { return priv.address ? new PublicKey(priv.address) : null } catch { return null } }, [priv.address])
+  const usePrivate = showPrivate && privKey !== null
+  /** The wallet that quotes, signs and owns this order: the private one when it is in use. */
+  const owner = usePrivate ? privKey : publicKey
+  const ownerKey = owner?.toBase58() ?? null
+  const waitingPrivate = showPrivate && privKey === null
+  const balances = useBalances(usePrivate ? privKey : undefined, assetMint)
+  /** Signs once to derive private wallet `n`, remembers its address, and returns its key. */
+  const unlockPrivate = async (n: number): Promise<Keypair> => {
+    const kp = await derivePrivateWallet(signMessage, n)
+    setPrivWallet(kp)
+    updatePriv({ on: true, index: n, address: kp.publicKey.toBase58() })
+    return kp
+  }
+  const createPrivate = async (n: number) => {
+    setPrivCreating(true)
+    setPrivErr(null)
+    try {
+      await unlockPrivate(n)
+    } catch (e) {
+      setPrivErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPrivCreating(false)
+    }
+  }
 
   const [expiries, setExpiries] = useState<DeskExpiry[]>([])
   const [board, setBoard] = useState<Board | null>(null)
@@ -174,6 +217,8 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
   const [faucet, setFaucet] = useState<FaucetInfo | null>(null)
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null)
   const lastQuote = useRef<Extract<Flow, { step: 'quoted' }> | null>(null)
+  // A quote is bound to the wallet it was asked for, so switching wallets drops it.
+  useEffect(() => { lastQuote.current = null; setFlow((f) => (f.step === 'quoted' || f.step === 'quoting' ? { step: 'idle' } : f)) }, [ownerKey])
 
   const expiryTs = expiryParam && expiries.some((e) => e.expiry_ts === expiryParam) ? expiryParam : expiries[0]?.expiry_ts ?? null
   const spot = (isSol ? health?.price.spot : desk?.spot) ?? board?.index_price ?? null
@@ -230,13 +275,16 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
 
   // Binding quote for the connected wallet, re-requested when inputs change or the quote expires.
   const busy = ['signing', 'cosigning', 'broadcasting', 'confirming', 'done'].includes(flow.step)
+  // After a failed order the error stays on screen; it clears when an input changes or on Try again.
+  const [hold, setHold] = useState(false)
+  useEffect(() => { setHold(false) }, [strike, qty, ownerKey, product, expiryTs])
   const requestQuote = useCallback(async () => {
-    if (!client || !publicKey || !expiryTs || strike === null || qty <= 0) return
+    if (!client || !ownerKey || waitingPrivate || !expiryTs || strike === null || qty <= 0) return
     const nonce = randomNonce()
     const fixedPrice = priceToBase(strike)
     setFlow((f) => (f.step === 'quoted' ? f : { step: 'quoting' }))
     try {
-      const res = await client.rfq({ asset, product, fixedPrice, expiryTs, amount: amountBase, userPubkey: publicKey.toBase58(), nonce })
+      const res = await client.rfq({ asset, product, fixedPrice, expiryTs, amount: amountBase, userPubkey: ownerKey, nonce })
       if (res.type === 'rfq_decline') { lastQuote.current = null; setFlow({ step: 'declined', reason: res.reason }); return }
       const q: Extract<Flow, { step: 'quoted' }> = { step: 'quoted', quote: res, nonce, fixedPrice, amount: amountBase, expiryTs, product }
       lastQuote.current = q
@@ -244,17 +292,57 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
     } catch (e) {
       setFlow({ step: 'error', message: `Quote failed: ${friendly(e)}` })
     }
-  }, [client, publicKey, expiryTs, strike, qty, product, amountBase, asset])
+  }, [client, ownerKey, waitingPrivate, expiryTs, strike, qty, product, amountBase, asset])
 
   useEffect(() => {
-    if (busy) return
-    if (!connected || strike === null || qty <= 0) { if (!busy) setFlow({ step: 'idle' }); return }
+    if (busy || hold) return
+    if (!connected || waitingPrivate || strike === null || qty <= 0) { setFlow({ step: 'idle' }); return }
     const id = setTimeout(requestQuote, 450)
     return () => clearTimeout(id)
-  }, [connected, strike, qty, requestQuote, busy])
+  }, [connected, waitingPrivate, strike, qty, requestQuote, busy, hold])
+
+  // Whether the quoting market maker can post its side of this order right now. Without this check an
+  // order it can't fill only fails at co-signing, with a bare "custom program error: 0x1".
+  const [mmShort, setMmShort] = useState<string | null>(null)
+  const quotedFor = flow.step === 'quoted' ? `${flow.quote.mm_pubkey}:${flow.amount}:${flow.fixedPrice}:${flow.product}:${flow.quote.yield_amount}` : null
+  useEffect(() => {
+    if (!quotedFor || !health || flow.step !== 'quoted') { setMmShort(null); return }
+    const q = flow
+    let cancelled = false
+    const tokenBal = (mint: PublicKey, owner: PublicKey) =>
+      connection.getTokenAccountBalance(ata(mint, owner), 'confirmed').then((t) => BigInt(t.value.amount)).catch(() => 0n)
+    ;(async () => {
+      const mm = new PublicKey(q.quote.mm_pubkey)
+      const usdcMint = new PublicKey(health.usdc_mint)
+      const unit = 10n ** BigInt(decimals)
+      const rent = 6_000_000n // lamports: the position account, its vault, your USDC account and the fee
+      const [lamports, usdc] = await Promise.all([connection.getBalance(mm, 'confirmed').then(BigInt), tokenBal(usdcMint, mm)])
+      const yieldBase = BigInt(q.quote.yield_amount)
+      let short: string | null = null
+      if (q.product === 'buy_sol') {
+        // The market maker delivers the asset if the price falls: amount / price of it.
+        const need = (q.amount * unit) / q.fixedPrice
+        const have = assetMint ? await tokenBal(assetMint, mm) : lamports - rent
+        if (have < need) {
+          const max = have > 0n ? (Number(have) / Number(unit)) * (Number(q.fixedPrice) / 1e6) : 0
+          short = `The market maker can't take this size right now: it holds ${fmtNum(Math.max(0, Number(have)) / Number(unit), 4)} ${asset} and this order needs ${fmtNum(Number(need) / Number(unit), 4)}. Try ${fmtNum(Math.floor(max), 0)} USDC or less.`
+        }
+      } else {
+        // The market maker pays amount × price in USDC if the price rises, plus the yield now.
+        const need = (q.amount * q.fixedPrice) / unit + yieldBase
+        if (usdc < need) short = `The market maker can't take this size right now: it holds ${fmtNum(Number(usdc) / 1e6, 2)} USDC and this order needs ${fmtNum(Number(need) / 1e6, 2)}. Try a smaller amount.`
+        else if (lamports < rent) short = "The market maker can't take an order right now: it is out of devnet SOL for the account fees."
+      }
+      if (!short && usdc < yieldBase) short = "The market maker can't pay this order's yield right now: it is short of USDC."
+      if (!cancelled) setMmShort(short)
+    })().catch(() => { if (!cancelled) setMmShort(null) /* unknown: let the order through */ })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quotedFor, health?.usdc_mint, assetMint, decimals, connection])
 
   useEffect(() => {
-    if (flow.step === 'quoted' && now > flow.quote.valid_until && document.visibilityState === 'visible') requestQuote()
+    // Refresh 10 s before a quote lapses, so the one on screen always has time left for signing.
+    if (flow.step === 'quoted' && now > flow.quote.valid_until - QUOTE_MARGIN_MS && document.visibilityState === 'visible') requestQuote()
   }, [now, flow, requestQuote])
 
   const quote = flow.step === 'quoted' ? flow.quote : null
@@ -271,18 +359,39 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
   const capPct = health && health.exposure.capPerExpiryUsd > 0 ? Math.min(100, (capUsed / health.exposure.capPerExpiryUsd) * 100) : 0
 
   const submit = async () => {
-    if (!connected || !publicKey) { login(); return }
-    if (!client || !health) return
+    if (!connected || !publicKey || !owner) { login(); return }
+    if (!client || !health || waitingPrivate) return
     if (flow.step !== 'quoted') return
-    const q = flow
+    let q = flow
     try {
       setFlow({ step: 'signing' })
+      // A private order is signed by its one-time wallet. After a refresh its key is locked, so the main
+      // wallet signs the unlock message first; the address must match the remembered one. Approving that
+      // in the wallet can outlast the ~30 s quote, which the market maker then refuses as expired, so a
+      // quote with little time left is replaced before the order is signed.
+      let kp: Keypair | null = null
+      if (usePrivate) {
+        kp = privWallet && privWallet.publicKey.equals(owner) ? privWallet : null
+        if (!kp) {
+          kp = await derivePrivateWallet(signMessage, priv.index)
+          if (!kp.publicKey.equals(owner)) throw new Error(`This main wallet unlocks a different private wallet #${priv.index}. Untick Private order and tick it again.`)
+          setPrivWallet(kp)
+        }
+        if (Date.now() > q.quote.valid_until - QUOTE_MARGIN_MS) {
+          const nonce = randomNonce()
+          const res = await client.rfq({ asset, product: q.product, fixedPrice: q.fixedPrice, expiryTs: q.expiryTs, amount: q.amount, userPubkey: owner.toBase58(), nonce })
+          if (res.type === 'rfq_decline') { lastQuote.current = null; setFlow({ step: 'declined', reason: res.reason }); return }
+          q = { ...q, quote: res, nonce }
+          lastQuote.current = q
+        }
+      }
       const mm = new PublicKey(q.quote.mm_pubkey)
       const tx = await buildOpenPositionTx(connection, {
-        user: publicKey, mm, usdcMint: new PublicKey(health.usdc_mint), assetMint, product: q.product,
+        user: owner, mm, usdcMint: new PublicKey(health.usdc_mint), assetMint, product: q.product,
         fixedPrice: q.fixedPrice, expiryTs: q.expiryTs, amount: q.amount, yieldAmount: BigInt(q.quote.yield_amount), nonce: q.nonce,
       })
-      const signed = await signTransaction(tx)
+      let signed: Transaction
+      if (kp) { tx.partialSign(kp); signed = tx } else signed = await signTransaction(tx)
       const userSigned = Buffer.from(signed.serialize({ requireAllSignatures: false, verifySignatures: false })).toString('base64')
       setFlow({ step: 'cosigning' })
       const res = await client.sign(userSigned)
@@ -297,10 +406,11 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
       const bh = await connection.getLatestBlockhash('confirmed')
       const conf = await connection.confirmTransaction({ signature, ...bh }, 'confirmed')
       if (conf.value.err) throw new Error(`Transaction failed on chain: ${JSON.stringify(conf.value.err)}`)
-      const position = openedPositionPda({ user: publicKey, mm, assetMint, fixedPrice: q.fixedPrice, expiryTs: q.expiryTs, nonce: q.nonce }).toBase58()
+      const position = openedPositionPda({ user: owner, mm, assetMint, fixedPrice: q.fixedPrice, expiryTs: q.expiryTs, nonce: q.nonce }).toBase58()
       setFlow({ step: 'done', signature, position })
       balances.refresh()
     } catch (e) {
+      setHold(true)
       setFlow({ step: 'error', message: friendly(e) })
     }
   }
@@ -319,7 +429,7 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
     }
   }
 
-  const reset = () => { setFlow({ step: 'idle' }); lastQuote.current = null; setStrike(null) }
+  const reset = () => { setHold(false); setFlow({ step: 'idle' }); lastQuote.current = null; setStrike(null) }
   const label = expiryTs ? expiryShort(expiryTs) : '…'
   const under = asset
 
@@ -398,9 +508,6 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
           </div>
           <div className="amount-foot">
             <small className="warn" style={{ opacity: insufficient ? 1 : 0 }}>INSUFFICIENT BALANCE</small>
-            <Link className="faucet-btn" to="/funds" title="Live NEAR Intents quotes for funding this wallet from Base, Arbitrum, Ethereum, Tron or Bitcoin">
-              <small>FROM ANOTHER CHAIN</small>
-            </Link>
             {faucet?.enabled && (
               <button
                 type="button"
@@ -413,6 +520,40 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
             )}
           </div>
           {faucetMsg && <div className="notice">{faucetMsg}</div>}
+
+          <div className="ed-options">
+            <label className="ed-check">
+              <input type="checkbox" checked={showPrivate} onChange={(e) => updatePriv({ ...priv, on: e.target.checked })} />
+              <span><b>Private order</b><small>One-time wallet · NEAR Confidential Intents</small></span>
+            </label>
+            {showPrivate && (
+              <>
+                <PrivateOrder
+                  connected={connected} login={login} client={client} onFunded={balances.refresh}
+                  address={priv.address} unlocked={privWallet !== null && privWallet.publicKey.toBase58() === priv.address} index={priv.index} creating={privCreating}
+                  onCreate={() => createPrivate(priv.index)} onFresh={() => createPrivate(priv.index + 1)}
+                  product={product} isSol={isSol} qty={qty}
+                />
+                {privErr && <div className="notice warn">{privErr}</div>}
+              </>
+            )}
+            {/* With Private order ticked, funding (from your wallet or another chain) lives in its section.
+                Only Buy Low (USDC) can be funded from another chain; Sell High locks the asset itself. */}
+            {!showPrivate && product === 'buy_sol' && (
+              <>
+                <label className="ed-check">
+                  <input type="checkbox" checked={showCross} onChange={(e) => setShowCross(e.target.checked)} />
+                  <span><b>Fund from another chain</b><small>Base, Arbitrum, Ethereum, Tron or Bitcoin · NEAR Intents</small></span>
+                </label>
+                {showCross && (
+                  <CrossChainFund
+                    connected={connected} login={login} client={client} onFunded={balances.refresh}
+                    product={product} isSol={isSol} qty={qty} recipient={owner} isPrivate={false}
+                  />
+                )}
+              </>
+            )}
+          </div>
 
           <div className="payoff">
             <div className="payoff-bar"><span>Now</span></div>
@@ -455,21 +596,23 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
           </div>
 
           <FlowStatus flow={flow} onReset={reset} />
+          {mmShort && flow.step === 'quoted' && <div className="notice warn">{mmShort}</div>}
 
           <div className="ed-cta">
             {flow.step === 'done' ? (
-              <Link className="btn btn-primary" to="/dashboard">View position in dashboard</Link>
+              <Link className="btn btn-primary" to={usePrivate ? `/dashboard?as=${ownerKey}` : '/dashboard'}>View position in dashboard</Link>
             ) : (
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={busy || status !== 'online' || strike === null || qty <= 0 || (connected && (flow.step !== 'quoted' || insufficient))}
+                disabled={busy || status !== 'online' || strike === null || qty <= 0 || (connected && (flow.step !== 'quoted' || insufficient || mmShort !== null))}
                 onClick={submit}
               >
                 {status !== 'online' ? 'Market makers offline'
                   : strike === null ? 'Select price'
                   : !connected ? 'Log in to continue'
                   : insufficient ? 'Insufficient balance'
+                  : flow.step === 'quoted' && mmShort ? "Market maker can't fill this size"
                   : flow.step === 'quoting' ? 'Getting quote…'
                   : flow.step === 'declined' ? 'Quote declined'
                   : flow.step === 'signing' ? (wallet?.embedded ? 'Signing…' : 'Approve in your wallet…')

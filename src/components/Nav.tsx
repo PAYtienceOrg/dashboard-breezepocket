@@ -9,7 +9,6 @@ import type { Theme } from '../lib/theme'
 const LINKS = [
   { to: '/', label: 'Earn' },
   { to: '/dashboard', label: 'Dashboard' },
-  { to: '/funds', label: 'Funds' },
   { to: '/leaderboard', label: 'Leaderboard' },
 ]
 
