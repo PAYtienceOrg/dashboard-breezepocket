@@ -97,10 +97,12 @@ export function blockedRegion(request: Request): string | null {
   return country === 'US' ? 'Tokenized stocks are not available to persons in the United States.' : null
 }
 
+// Any origin may read the answers: Called It's web app calls these from its own domain. No cookies are
+// involved, and the US block still applies, because it goes by the caller's own IP.
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, (_, v) => (typeof v === 'bigint' ? v.toString() : v)), {
     status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
   })
 
 export const asAddress = (v: unknown): Address | null => (typeof v === 'string' && isAddress(v) ? (v as Address) : null)
