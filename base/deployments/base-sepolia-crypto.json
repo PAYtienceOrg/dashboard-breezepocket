@@ -1,0 +1,10 @@
+{
+  "ETH": {
+    "feed": "0x9B1397DEC5c67Fc61c528e94D02b0F04D231bD24",
+    "token": "0x017fee95cDB202Acd8fC106201E868252FDd55D5"
+  },
+  "cbBTC": {
+    "feed": "0xFF3d8948AfF7dfF7608FEeC1c15Fd986b11BE0F7",
+    "token": "0xa0aBB05e7286E14AD6f5581fb813f8CFfa913b18"
+  }
+}

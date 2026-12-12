@@ -7,6 +7,7 @@ import { FilterIcon, Chevron } from '../components/Icons'
 import { useDesk } from '../components/DeskProvider'
 import { CHAINS, iconFor, marketHref, marketOf, assetName, categoryOf, CATEGORIES, type Category, type ChainId, type Market } from '../data/markets'
 import { isBackend, priceSource, type Board, type Product } from '../lib/mm'
+import { BASE_STOCKS, baseStockOf, mainnetNav, modelCells } from '../lib/base'
 
 type Tab = 'call' | 'put'
 type GroupBy = 'category' | 'chain'
@@ -50,7 +51,7 @@ export default function Earn() {
   const [boards, setBoards] = useState<Record<string, Board>>({})
   const quoted = useMemo(() => new Map((health?.assets ?? []).map((a) => [a.asset, a])), [health])
   // A stable key so the board fetch reruns when the desk's asset list changes, not on every /health poll.
-  const quotedKey = [...quoted.keys()].join(',')
+  const quotedKey = [...new Set([...quoted.keys(), ...BASE_STOCKS.filter((b) => b.deskBoard !== false).map((b) => b.deskAsset)])].join(',')
 
   useEffect(() => {
     if (!menu) return
@@ -58,6 +59,16 @@ export default function Earn() {
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
   }, [menu])
+
+  // Coinbase's NAV for each Base stock, for a model APR range while the desk has no board for it.
+  const [navs, setNavs] = useState<Record<string, number>>({})
+  useEffect(() => {
+    let cancelled = false
+    Promise.all(BASE_STOCKS.map((b) => mainnetNav(b).then((n) => [b.symbol, n?.price ?? 0] as const))).then((got) => {
+      if (!cancelled) setNavs(Object.fromEntries(got.filter(([, p]) => p > 0)))
+    })
+    return () => { cancelled = true }
+  }, [])
 
   // Live yields for every asset the desk prices, both products, refreshed every 60s.
   // The desk serves these from cached surfaces, so the fan-out costs it no upstream calls.
@@ -91,13 +102,33 @@ export default function Earn() {
         minApr: range?.min ?? null,
       }
     })
+    // Coinbase tokenized stocks on Base, priced off the same options chain as their Solana twin.
+    for (const b of BASE_STOCKS) {
+      const model = navs[b.symbol] ? modelCells(tab === 'call' ? 0 : 1, navs[b.symbol], 7, b.vol).map((c) => c.apr) : []
+      const range = (b.deskBoard === false ? null : aprRange(boards[`${b.deskAsset}:${PRODUCT[tab]}`] ?? null)) ?? (model.length ? { max: Math.max(...model), min: Math.min(...model) } : null)
+      const twin = quoted.get(b.deskAsset)
+      src.push({
+        ...marketOf(b.symbol, tab),
+        state: 'live',
+        underlying: twin?.underlying ?? b.symbol.slice(0, -1),
+        // Coinbase stocks trade like listed shares (never PreStocks' pre-IPO tag).
+        venue: b.kind === 'stock' ? 'alpaca' : twin?.venue ?? 'deribit',
+        maxApr: range?.max ?? null,
+        minApr: range?.min ?? null,
+      })
+    }
     if (chain !== 'all') src = src.filter((m) => String(m.chainId) === chain)
     if (cats.length) src = src.filter((m) => cats.includes(categoryOf(m.asset, m.venue)))
     const q = query.trim().toLowerCase()
     if (q) src = src.filter((m) => m.asset.toLowerCase().includes(q) || assetName(m.asset, m.underlying).toLowerCase().includes(q))
     // Markets with a live price come first; Array.sort is stable, so each group keeps its order.
-    return [...src].sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state])
-  }, [tab, chain, cats, query, boards, quoted])
+    const sorted = [...src].sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state])
+    // One stock on several chains sits together (Tesla on Solana, then on Base), placed where it first appears.
+    const keyOf = (m: Row) => baseStockOf(m.asset)?.deskAsset ?? m.asset
+    const order = new Map<string, number>()
+    sorted.forEach((m) => { if (!order.has(keyOf(m))) order.set(keyOf(m), order.size) })
+    return sorted.sort((a, b) => order.get(keyOf(a))! - order.get(keyOf(b))! || a.chainId - b.chainId)
+  }, [tab, chain, cats, query, boards, quoted, navs])
 
   // Each group keeps the order above.
   const groups = useMemo<{ key: string; label: string; icon?: string; rows: Row[] }[]>(() => {
@@ -189,7 +220,7 @@ export default function Earn() {
 
             {rows.length === 0 && (
               <div className="tbl-empty">
-                {quoted.size > 0 ? 'No assets match these filters.' : status === 'offline' ? 'Market makers are offline, so there are no markets to show right now.' : status === 'connecting' ? 'Loading markets…' : 'No markets are being quoted right now.'}
+                {quoted.size > 0 || BASE_STOCKS.length > 0 ? 'No assets match these filters.' : status === 'offline' ? 'Market makers are offline, so there are no markets to show right now.' : status === 'connecting' ? 'Loading markets…' : 'No markets are being quoted right now.'}
               </div>
             )}
             {groups.flatMap((g) => [
@@ -226,7 +257,7 @@ export default function Earn() {
                       </div>
                     </Link>
                   </li>
-                  <li className="tbl-c"><div className="chain"><img src={chain.icon} alt={`The icon for ${chain.name}`} /><span>{chain.name}</span></div></li>
+                  <li className="tbl-c"><div className="chain" title={chain.note}><img src={chain.icon} alt={`The icon for ${chain.name}`} /><span>{chain.name}</span></div></li>
                   <li className="tbl-c end"><span className="apr">{apr(m.maxApr)}</span></li>
                   <li className="tbl-c end"><span className="apr">{apr(m.minApr)}</span></li>
                   <li className="tbl-c end">

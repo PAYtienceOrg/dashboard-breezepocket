@@ -28,3 +28,9 @@ dist-ssr
 
 # local endpoints
 .env
+
+# Foundry (base/)
+base/out
+base/cache
+base/lib
+base/broadcast

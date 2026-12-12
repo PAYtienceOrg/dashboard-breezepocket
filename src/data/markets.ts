@@ -1,20 +1,31 @@
-export type ChainId = 101
+import { baseStockOf, isBaseStock } from '../lib/base'
+
+export type ChainId = 101 | 8453
 export type OptionType = 'call' | 'put'
 
-/** PAYtience runs on Solana mainnet only. */
+/** PAYtience runs on Solana; Coinbase tokenized stocks (TSLAc, …) trade on Base (Sepolia testnet for now). */
 export const SOLANA: ChainId = 101
-export const CHAINS: Record<ChainId, { name: string; icon: string }> = {
+export const BASE: ChainId = 8453
+export const CHAINS: Record<ChainId, { name: string; icon: string; note?: string }> = {
   101: { name: 'Solana', icon: '/icons/solana.svg' },
+  8453: {
+    name: 'Base',
+    icon: '/icons/base.svg',
+    note: 'On Base (Sepolia testnet). Settles at Chainlink price feeds: Coinbase NAV for tokenized stocks.',
+  },
 }
+export const chainOf = (asset: string): ChainId => (isBaseStock(asset) ? BASE : SOLANA)
 
 /** PreStocks tokens (prestocks.com) with a logo on its site. */
 const PRESTOCKS = new Set(['ANTHROPIC', 'OPENAI', 'SPACEX', 'ANDURIL', 'NEURALINK', 'FIGUREAI', 'KALSHI', 'POLYMARKET'])
 /** Icons kept as PNG; every other one is `/icons/<symbol>.svg`. */
-const PNG_ICONS = new Set(['PAXG', 'SKR'])
+const PNG_ICONS = new Set(['SNDK', 'PAXG', 'SKR'])
 
 /** Artwork is optional: an asset the backend lists without a file here falls back to `letterIcon`. */
-export const iconFor = (symbol: string) =>
-  PNG_ICONS.has(symbol)
+export const iconFor = (symbol: string): string =>
+  isBaseStock(symbol)
+    ? iconFor(baseStockOf(symbol)!.icon)
+    : PNG_ICONS.has(symbol)
     ? `/icons/${symbol.toLowerCase()}.png`
     : PRESTOCKS.has(symbol)
       ? `https://prestocks.com/logos/${symbol.toLowerCase()}.png`
@@ -43,7 +54,7 @@ const ETFS = new Set(['SPYon', 'QQQon', 'XAGon'])
  * gold-backed crypto token that is priced off a gold ETF.
  */
 export const categoryOf = (asset: string, venue: string | null): Category =>
-  venue === 'prestocks' ? 'prestocks' : ETFS.has(asset) ? 'etf' : venue === 'alpaca' && asset !== 'PAXG' ? 'stocks' : 'crypto'
+  isBaseStock(asset) ? (baseStockOf(asset)!.kind === 'stock' ? 'stocks' : 'crypto') : venue === 'prestocks' ? 'prestocks' : ETFS.has(asset) ? 'etf' : venue === 'alpaca' && asset !== 'PAXG' ? 'stocks' : 'crypto'
 
 /** Long-form labels shown under the ticker on the Earn table. Optional: an asset without one shows its underlying. */
 const ASSET_NAMES: Record<string, string> = {
@@ -69,6 +80,18 @@ const ASSET_NAMES: Record<string, string> = {
   NFLXon: 'Netflix',
   COINon: 'Coinbase',
   MSTRon: 'Strategy',
+  cbBTC: 'Coinbase Wrapped BTC',
+  ETH: 'Ether',
+  TSLAc: 'Tesla',
+  SPCXc: 'SpaceX',
+  SNDKc: 'Sandisk',
+  NVDAc: 'NVIDIA',
+  AAPLc: 'Apple',
+  MSFTc: 'Microsoft',
+  AMZNc: 'Amazon',
+  GOOGLc: 'Alphabet',
+  METAc: 'Meta Platforms',
+  MSTRc: 'Strategy',
   ANTHROPIC: 'Anthropic',
   OPENAI: 'OpenAI',
   SPACEX: 'SpaceX',
@@ -94,7 +117,7 @@ export type Market = {
  * strategies. Sell High locks the asset itself, Buy Low locks USDC.
  */
 export const marketOf = (asset: string, type: OptionType): Market => ({
-  asset, chainId: SOLANA, collateral: type === 'call' ? asset : 'USDC', strike: 'USDC', type,
+  asset, chainId: chainOf(asset), collateral: type === 'call' ? asset : 'USDC', strike: 'USDC', type,
 })
 
 export const marketHref = (m: Market, expiryId?: string) =>

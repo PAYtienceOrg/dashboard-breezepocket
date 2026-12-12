@@ -207,6 +207,10 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .connect:hover { background: var(--primary-hover); color: #fff; }
 .connect-chain { display: flex; }
 .connect-chain img { width: 22px; height: 22px; border-radius: 50%; }
+.connect-chain .connect-chain-2 { margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--primary); }
+.connect-chain-head { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; padding: 4px 10px 0; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.chip-menu .connect-chain-head img { width: 14px; height: 14px; border-radius: 3px; }
+.connect-chain-head code { margin-left: auto; font-family: var(--mono); font-weight: 400; }
 .connect.is-connected .connect-label { font-family: var(--mono); font-size: 12px; }
 .connect:disabled { cursor: default; opacity: 0.7; }
 .connect:disabled:hover { background: var(--primary); color: var(--on-primary); }
@@ -214,7 +218,9 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .connect-wrap { position: relative; flex: none; }
 /* Written with .chip-menu so it outranks that rule's own width: the menu is as wide as its
    longest line and never scrolls sideways. */
-.chip-menu.connect-menu { left: auto; right: 0; width: max-content; min-width: 220px; max-width: min(320px, calc(100vw - 32px)); overflow-x: hidden; }
+.chip-menu.connect-menu { left: auto; right: 0; width: max-content; min-width: 220px; max-width: min(360px, calc(100vw - 32px)); overflow-x: hidden; }
+/* The account menu holds both wallets: never cap its height, or a scrollbar eats its width and cuts the email short. */
+.chip-menu.connect-menu { max-height: none; overflow-y: visible; }
 .connect-menu a {
   display: flex;
   align-items: center;
@@ -1453,3 +1459,14 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 }
 /* The toggle does nothing on a page that is always dark. */
 :root[data-theme="vault"] .theme-toggle { display: none; }
+
+/* Positions on Base (components/BasePositions.tsx), under the order screen and the dashboard. */
+.base-positions { margin-top: 16px; }
+.base-positions ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.base-positions li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 10px; }
+.base-positions li > img { width: 24px; height: 24px; border-radius: 50%; flex: none; }
+.base-positions li > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.base-positions li small { opacity: .75; }
+.base-positions .btn-sm { padding: 6px 14px; min-height: 36px; flex: none; }
+.ed-head .chain { display: inline-flex; align-items: center; gap: 6px; }
+.ed-head .chain img { width: 18px; height: 18px; border-radius: 4px; }

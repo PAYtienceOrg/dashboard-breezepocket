@@ -1,0 +1,40 @@
+{
+  "chainId": 84532,
+  "operator": "0x4ea80f173A6F61cdB6C091f9840Ea38F21ECDe26",
+  "paytience": "0x7bC4dB9E89cEc84DFfe2f2c91c113C3316DA1Ff1",
+  "stocks": {
+    "AAPLc": {
+      "feed": "0x6E1D6328b4Cb72723bc797df9aB7F469A6AFdFD6",
+      "token": "0x24e33D57b20B01Fa4556677a7deE987931BD4624"
+    },
+    "AMZNc": {
+      "feed": "0x939A9265e643978b959eACd1111E062F21222F6B",
+      "token": "0xF50DE91773fdaE6A64ed5790C886fE22130f716e"
+    },
+    "GOOGLc": {
+      "feed": "0x440064c55f1C062c3E645e50590B1947B1A90d5A",
+      "token": "0x7D3D05feD35d5d6323dcE380Da97c8B597D3e3B4"
+    },
+    "METAc": {
+      "feed": "0xFf215D8FC03EbaEf2BE640eD0213BBc2F1E37A82",
+      "token": "0xEaA60CA01a75612c47159Eed9Ca19B40AF4E5D95"
+    },
+    "MSFTc": {
+      "feed": "0x43Ef2B1f8E001d28a4De0c23D1150D263526470E",
+      "token": "0xcAE24d906FDaA1841E8541ba5E0CE8F2B092C61f"
+    },
+    "MSTRc": {
+      "feed": "0xDCCD07B2Fcba57B246A9f331A6F454c55Fb84C92",
+      "token": "0x01BFe51698a794DFAFDE716A4cb02be249c7De37"
+    },
+    "NVDAc": {
+      "feed": "0x7127e133FB799CC787536b3946D5f702cea7578E",
+      "token": "0x207aDdA460e1C2A0C4dfa88B72Ef495516b3d940"
+    },
+    "TSLAc": {
+      "feed": "0xbcfa2C3C7CCE5dA5ac2182d1CD521A3ffEB84Dc4",
+      "token": "0xb4d49f3cFE5b066095Ac1F2714A1bf5459131aBf"
+    }
+  },
+  "usdc": "0x1f5c44d29D7Ee52888e6D972304adf2d79376d25"
+}

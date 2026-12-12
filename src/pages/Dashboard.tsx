@@ -12,6 +12,7 @@ import { shortAddr } from '../components/WalletButton'
 import { iconFor, fmtNum, fmtPrice } from '../data/markets'
 import { DISPUTE_WINDOW_SECS, baseToUsdc, buildSettleTx, exchangeHappens, fetchConfig, lamportsToSol, notionalUsd, priceKey, toUnits, type PositionRow, type SettlementPriceRow } from '../lib/program'
 import { explorerAddr } from '../lib/config'
+import BasePositions from '../components/BasePositions'
 
 type Tab = 'positions' | 'total' | 'history'
 const TABS = [
@@ -242,6 +243,7 @@ export default function Dashboard() {
         {settled.length > 0 && tab === 'history' && (
           <div className="dash-note">Settled positions keep their account on chain; the vault rent was refunded to the market maker.</div>
         )}
+        <BasePositions />
       </Panel>
     </section>
   )

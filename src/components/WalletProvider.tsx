@@ -11,6 +11,7 @@ import { PrivyProvider, usePrivy, type PrivyClientConfig, type User, type Wallet
 import { toSolanaWalletConnectors, useCreateWallet, useExportWallet, useSignTransaction, useWallets } from '@privy-io/react-auth/solana'
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit'
 import { PublicKey, Transaction, type Connection } from '@solana/web3.js'
+import { baseSepolia } from 'viem/chains'
 import { PRIVY_APP_ID, PRIVY_CLIENT_ID, RPC_URL, SOLANA_CHAIN, WS_URL } from '../lib/config'
 import { WalletContext, type WalletInfo, type WalletState } from '../lib/wallet'
 
@@ -163,13 +164,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       },
       intl: { defaultCountry: browserCountry() },
       embeddedWallets: {
-        ethereum: { createOnLogin: 'off' },
+        // A Base wallet too, for Coinbase tokenized stocks (lib/base.ts); login itself stays Solana-first.
+        ethereum: { createOnLogin: 'all-users' },
         solana: { createOnLogin: 'users-without-wallets' },
         // The app's own confirm step shows the whole deal; a second, generic prompt would add nothing.
         showWalletUIs: false,
       },
       externalWallets: { solana: { connectors: solanaConnectors } },
       solana: { rpcs: solanaRpcs },
+      defaultChain: baseSepolia,
+      supportedChains: [baseSepolia],
     }),
     [theme],
   )
