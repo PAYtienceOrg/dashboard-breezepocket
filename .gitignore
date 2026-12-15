@@ -25,6 +25,7 @@ dist-ssr
 
 # Cloudflare
 .wrangler
+.dev.vars
 
 # local endpoints
 .env

@@ -19,6 +19,7 @@ import { buildOpenPositionTx, openedPositionPda, usdcToBase, priceToBase, baseTo
 import { explorerAddr, explorerTx } from '../lib/config'
 import { BASE_STOCKS, isBaseStock } from '../lib/base'
 import BaseMarket from './BaseMarket'
+import { ProView, RiskLine, ViewSwitch, useView, type ProInput } from '../components/Pro'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th')
@@ -325,10 +326,19 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
   const reset = () => { setFlow({ step: 'idle' }); lastQuote.current = null; setStrike(null) }
   const label = expiryTs ? expiryShort(expiryTs) : '…'
   const under = asset
+  const [view, setView] = useView()
+  const pro: ProInput = {
+    asset, underlying: desk?.underlying ?? asset, type, spot, expiryTs, strike, cells,
+    deskVol: desk?.atm_vol ?? (isSol ? health?.price.vol ?? null : null), synthetic: !!desk?.synthetic, venue: desk?.venue ?? null,
+    notionalUsd: product === 'sell_sol' ? (spot !== null ? qty * spot : null) : qty,
+  }
 
   return (
     <section className="page">
-      <PageTitle>Get paid while you wait</PageTitle>
+      <div className="page-head">
+        <PageTitle>Get paid while you wait</PageTitle>
+        <ViewSwitch view={view} onChange={setView} />
+      </div>
       <Panel label="Strategy" tabs={tabs}>
         <div className="ed-head">
           <HeaderChips asset={asset} type={type} />
@@ -341,6 +351,7 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
           </div>
         </div>
 
+        <div className={view === 'pro' ? 'ed-split' : 'ed-one'}>
         <div className="ed-body">
           {status === 'offline' && (
             <div className="notice warn">
@@ -425,6 +436,7 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
                     : 'Select a price to see your premium'}
                 </span>
               </div>
+              {view === 'pro' && <RiskLine {...pro} />}
             </div>
             <div className="payoff-bar"><span>On {label}</span></div>
             <div className="payoff-out">
@@ -481,6 +493,8 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
             )}
           </div>
         </div>
+        {view === 'pro' && <ProView {...pro} />}
+        </div>
       </Panel>
     </section>
   )
@@ -506,6 +520,7 @@ function QuoteOnlyMarket({ asset, type, expiryParam }: { asset: string; type: Op
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [strike, setStrike] = useState<number | null>(null)
   const [now, setNow] = useState(Date.now())
+  const [view, setView] = useView()
 
   useEffect(() => {
     if (!client || !quoted) return
@@ -554,10 +569,18 @@ function QuoteOnlyMarket({ asset, type, expiryParam }: { asset: string; type: Op
   // Paid in USDC (6 decimals) for both strategies.
   const premium = cell ? Number(cell.yield_amount) / 1e6 : null
   const label = expiryTs ? expiryShort(expiryTs) : '…'
+  const pro: ProInput = {
+    asset, underlying: desk?.underlying ?? asset, type, spot, expiryTs, strike, cells,
+    deskVol: desk?.atm_vol ?? null, synthetic: !!desk?.synthetic, venue: desk?.venue ?? null,
+    notionalUsd: product === 'sell_sol' ? (spot !== null ? size * spot : null) : size,
+  }
 
   return (
     <section className="page">
-      <PageTitle>Get paid while you wait</PageTitle>
+      <div className="page-head">
+        <PageTitle>Get paid while you wait</PageTitle>
+        <ViewSwitch view={view} onChange={setView} />
+      </div>
       <Panel label="Strategy" tabs={tabs}>
         <div className="ed-head">
           <HeaderChips asset={asset} type={type} />
@@ -567,6 +590,7 @@ function QuoteOnlyMarket({ asset, type, expiryParam }: { asset: string; type: Op
           </div>
         </div>
 
+        <div className={view === 'pro' ? 'ed-split' : 'ed-one'}>
         <div className="ed-body">
           {status === 'offline' && <div className="notice warn">Market makers unreachable, so there are no live quotes right now.</div>}
           {loadErr && status === 'online' && <div className="notice warn">Market maker error: {loadErr}</div>}
@@ -615,6 +639,7 @@ function QuoteOnlyMarket({ asset, type, expiryParam }: { asset: string; type: Op
                     ? `${fmtNum(premium)} USDC upfront on ${fmtNum(size, 0)} ${collateral} · indicative`
                     : 'Select a price to see the premium'}
                 </span>
+                {view === 'pro' && <RiskLine {...pro} />}
                 {cell && <small className="quote-meta">{cell.instrument ?? sourceLabel(cell.price_source)} · implied vol {(cell.implied_vol * 100).toFixed(1)}%{board ? ` · protocol fee ${cell.fee_pct ?? board.fee_pct}%` : ''}</small>}
               </div>
             </div>
@@ -651,6 +676,8 @@ function QuoteOnlyMarket({ asset, type, expiryParam }: { asset: string; type: Op
               Quote only · not tradable on devnet
             </button>
           </div>
+        </div>
+        {view === 'pro' && <ProView {...pro} />}
         </div>
       </Panel>
     </section>

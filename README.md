@@ -109,6 +109,55 @@ Then both sides of the trade lock **atomically** in one transaction, and the use
 - **24 assets listed on devnet.** The desk quotes all of them live.
 - **Frontend:** Vite, React and TypeScript, with [Privy](https://privy.io) for login and wallets: Google, a phone number, or your own Solana wallet (Phantom, Solflare, Backpack). Positions are read directly from chain with the Anchor IDL.
 
+## Pro view: CoinGecko market data (built December 2026)
+
+Every asset page has a **Simple | Pro** switch at the right of its header, and the app remembers the choice.
+
+**Simple** is the page as it was, with no extra data.
+
+**Pro** adds one line under the yield: how often this commitment would have been exercised over the past year. For example: *"Past year: selling SOL 11.9% above the price, 10 days out, was exercised 12% of the time (41 of 355 windows)."* It also puts four cards next to the order form (below it on a phone). They follow the price and date you pick:
+
+| Card | What it shows | Why it matters |
+| --- | --- | --- |
+| **Price** | A 3-month or 1-year daily chart. Your price is a dashed line out to the expiry, with the range the quote's implied volatility expects by then (1 s.d.). | Shows how often the price has actually reached your level. |
+| **Backtest** | The same commitment (same distance from the price, same length) replayed from every day of the past year. Shows how often it was exercised, how often the premium covered the cost, the average result against just holding, and the worst window. | Shows the risk next to the reward, before you sign. |
+| **Yield check** | The implied vol in your quote next to realized vol over 7, 30 and 90 days, with a verdict: rich, fair or cheap. Pre-IPO tokens are flagged: they have no options market and are quoted at a flat vol. | Tells you whether the premium pays fairly for how much the asset really moves. |
+| **Liquidity on Solana** | The asset's Solana DEX pools that traded in the last 24 hours: price against CoinGecko's, liquidity, volume. Also a rough fill estimate for selling the size of your commitment, and CoinGecko's price against the market maker's reference price. | If Buy Low is exercised you receive the asset, so this shows whether you could actually sell it on chain. For example, SOL has $30M in active SOL/USDC pools. TSLAon's only USDC pool ($765) and all six of SPACEX's had no trades in 24 hours, and the card says so. |
+
+Every card links to CoinGecko ("Data by CoinGecko").
+
+### How the numbers are worked out
+
+They are in `src/lib/coingecko.ts`:
+
+- **Realized vol:** the standard deviation of daily log returns, annualized by √365 because CoinGecko's closes are calendar-daily.
+- **Backtest, Sell High:** a window is exercised when the price ends above your price. The cost is the rise you give up, `(end − strike) / start`.
+- **Backtest, Buy Low:** a window is exercised when the price ends below your price. The cost is `(strike − end) / strike`.
+- **Backtest, both:** every window earns today's premium, after the protocol fee. Windows start every day, so they overlap. The card says both of these.
+- **Fill estimate:** treats the deepest active pool as constant-product, which is a rough guide only.
+- **Pools left out:**
+  - Pools against anything other than USDC, USDT, PYUSD or SOL are dropped. Spam tokens pair with SOL and report billions in liquidity.
+  - Pools with no trades in 24 hours are left out of the table and counted in a note. Their prices are stale.
+
+### How the CoinGecko API is used
+
+The browser never calls CoinGecko directly. `functions/api/cg/asset.ts` is a Cloudflare Pages Function at `GET /api/cg/asset?asset=…&underlying=…`. It holds the API key, makes these calls, and caches each asset's answer at the edge for 10 minutes. If CoinGecko refuses a request (rate limit or outage), it serves the last good answer, up to a day old.
+
+| Endpoint | Used for |
+| --- | --- |
+| `/search` | Finding the CoinGecko coin for an asset by ticker (Ondo tokenized stocks, PreStocks tokens, …). Known ones are mapped in the function. |
+| `/coins/{id}` | The current price, the 24h change, and the coin's Solana mint (`platforms.solana`) |
+| `/coins/{id}/market_chart?days=365&interval=daily` | The year of daily prices behind the chart, the backtest and realized vol |
+| `/onchain/networks/solana/tokens/{mint}/pools` | The token's Solana DEX pools: price, liquidity, 24h volume |
+
+Bridged WBTC and WETH settle on BTC and ETH, so their history comes from `bitcoin` and `ethereum`, and their pools are the Wormhole tokens on Solana.
+
+### How Solana is used
+
+- PAYtience is a Solana program: every position is its own PDA, opened in one transaction signed by both the user and the market maker, and settled on chain.
+- The Pro view analyses the exact commitment the user is about to sign on Solana.
+- Its liquidity check reads the asset's **Solana** DEX pools (Orca, Raydium, Meteora, …) through CoinGecko's on-chain API.
+
 ## Status
 
 | | |
@@ -184,12 +233,28 @@ The app finds its API in this order: `?mm=<url>` (remembered in localStorage, an
 
 Endpoints the app uses: `GET /health`, `GET /expiries`, `GET /board`, `POST /rfq`, `POST /sign`, `GET`/`POST /faucet`.
 
+### CoinGecko data (Pro view)
+
+`/api/cg/asset` is a Pages Function (`functions/api/cg/asset.ts`). `npm run dev` runs it inside the Vite dev server, so the Pro view works on http://localhost:5173, where Privy login is allowed. Every other `/api` path still goes to the deployed site. `npx wrangler pages dev dist --port 8788` also runs it, but Privy refuses to log in there.
+
+Without a key, the function uses CoinGecko's keyless public API and GeckoTerminal. Both rate-limit after a few requests a minute. Give it a key as a server-side secret. Never put it in a `VITE_` variable, because those ship to the browser.
+
+```bash
+# Local: put these two lines in .dev.vars (git-ignored; read by both `npm run dev` and wrangler)
+COINGECKO_API_KEY=CG-…
+COINGECKO_API_PLAN=demo        # or "pro" for Analyst/Lite/Pro keys (pro-api.coingecko.com)
+
+# Production
+npx wrangler pages secret put COINGECKO_API_KEY --project-name breezepocket-app
+npx wrangler pages secret put COINGECKO_API_PLAN --project-name breezepocket-app
+```
+
 ### Routes
 
 | Path | What it shows |
 | --- | --- |
 | `/` | Earn: asset table with Sell High and Buy Low tabs |
-| `/earn?asset=…&type=call\|put` | Strike picker, amount, upfront-yield preview and payoff summary |
+| `/earn?asset=…&type=call\|put` | Strike picker, amount, upfront-yield preview and payoff summary; **Pro** adds the CoinGecko chart, backtest, yield check and liquidity |
 | `/vaults`, `/vault/:id` | Thesis Vaults (preview) |
 | `/dashboard` | Income, chart and positions, with **Settle** once a price is posted. `?as=<pubkey>` views any wallet read-only. |
 | `/points`, `/leaderboard` | Points, referrals and leaderboard (preview) |
