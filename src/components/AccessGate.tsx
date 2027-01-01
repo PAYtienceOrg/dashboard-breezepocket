@@ -1,14 +1,13 @@
 /**
  * At launch the app opens with a code. This stands between the visitor and the pages: it asks the server
- * whether this browser is in, shows the entry screen if it is not, and links the wallets of whoever is
+ * whether this browser is in, shows the entry screen if it is not, and links the wallet of whoever is
  * in. A linked wallet opens the app on any other device, and tells the team whose orders are whose.
  *
  * It keeps people out of these pages. The program on chain and the public API don't know about codes.
  */
 import { useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
 import { Entry, type Account } from './Entry'
-import { AccessContext, Refused, forgetBrowser, proveWallet, readAccess, type Access, type LinkedWallet } from '../lib/access'
-import { useBaseWallet } from '../hooks/useBaseWallet'
+import { AccessContext, Refused, forgetBrowser, proveWallet, readAccess, type Access } from '../lib/access'
 import { useWallet } from '../lib/wallet'
 
 // `vite` has no server functions, so in development the gate is off. VITE_GATE=on brings it back.
@@ -28,26 +27,11 @@ const write = (store: 'localStorage' | 'sessionStorage', key: string, value: str
   } catch { /* storage unavailable: it is asked again */ }
 }
 
-type Mine = LinkedWallet & { name: string; /** Made by Privy, which signs without opening a window. */ silent: boolean; sign: (text: string) => Promise<string> }
-
-/** The visitor's wallets, in the order in which they are linked. */
-function useMyWallets(): Mine[] {
-  const { publicKey, wallet, signMessage } = useWallet()
-  const base = useBaseWallet({ watch: true })
-  const mine: Mine[] = []
-  if (publicKey && wallet) mine.push({ chain: 'solana', address: publicKey.toBase58(), name: wallet.name, silent: wallet.embedded, sign: signMessage })
-  // An EVM wallet of their own is not what they logged in with here, and would open a window out of nowhere.
-  if (base.address && base.embedded) mine.push({ chain: 'base', address: base.address, name: 'Base', silent: true, sign: async (message) => (await base.walletClient()).signMessage({ message }) })
-  return mine
-}
-
-const same = (a: LinkedWallet, b: LinkedWallet) => a.chain === b.chain && a.address.toLowerCase() === b.address.toLowerCase()
-
 export function AccessGate({ children }: { children: ReactNode }) {
   const [access, setAccess] = useState<Access | null>(NO_GATE ? { gate: 'off' } : null)
   const [down, setDown] = useState(false)
   const [known] = useState(() => read('localStorage', IN) !== null)
-  const mine = useMyWallets()
+  const { publicKey, wallet, signMessage } = useWallet()
   /** How it went for each wallet, separately for before and after getting in. */
   const [outcomes, setOutcomes] = useState<Record<string, string>>({})
   /** Pressed a button on the entry screen: their own wallet may open its window now. */
@@ -68,26 +52,27 @@ export function AccessGate({ children }: { children: ReactNode }) {
   }, [])
   useEffect(() => { if (!NO_GATE) void check() }, [check])
 
-  // ---- one wallet after the other, so that two new ones don't become two people
+  // ---- the wallet they logged in with
   const isIn = access?.gate === 'on' && access.in
   const wallets = useMemo(() => (access?.gate === 'on' && access.in ? access.wallets : []), [access])
-  const keyOf = (w: LinkedWallet) => `${isIn ? 'in' : 'out'}:${w.chain}:${w.address}`
-  const waiting = access?.gate === 'on' ? mine.filter((w) => !wallets.some((linked) => same(linked, w)) && !(keyOf(w) in outcomes)) : []
-  const next = waiting.find((w) => w.silent || (isIn ? read('sessionStorage', UNSIGNED) !== w.address : asked))
-  const nextKey = next ? keyOf(next) : null
+  const address = (wallet && publicKey?.toBase58()) ?? null
+  const key = address && `${isIn ? 'in' : 'out'}:${address}`
+  const waiting = access?.gate === 'on' && key !== null && !(key in outcomes) && !wallets.some((w) => w.address === address)
+  // One that Privy made signs without opening a window. Their own opens one, so out here it waits for a click.
+  const proving = waiting && (wallet!.embedded || (isIn ? read('sessionStorage', UNSIGNED) !== address : asked))
 
-  const prove = useEffectEvent(async (key: string) => {
+  const prove = useEffectEvent(async () => {
     let outcome = 'ok'
     try {
-      await proveWallet(next!, next!.sign)
+      await proveWallet(address!, signMessage)
     } catch (e) {
       outcome = e instanceof Refused ? e.reason : 'unsigned'
-      if (outcome === 'unsigned' && isIn) write('sessionStorage', UNSIGNED, next!.address)
+      if (outcome === 'unsigned' && isIn) write('sessionStorage', UNSIGNED, address)
     }
     if (outcome === 'ok') await check()
-    setOutcomes((all) => ({ ...all, [key]: outcome }))
+    setOutcomes((all) => ({ ...all, [key!]: outcome }))
   })
-  useEffect(() => { if (nextKey) void prove(nextKey) }, [nextKey])
+  useEffect(() => { if (proving) void prove() }, [proving, key])
 
   const leave = useCallback(async () => {
     if (access?.gate !== 'on') return
@@ -103,10 +88,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const open = access ? access.gate === 'off' || access.in : known
   if (open) return <AccessContext.Provider value={state}>{children}</AccessContext.Provider>
 
+  const outcome = key && outcomes[key]
   const account: Account = {
-    checking: !!next,
-    unasked: waiting.find((w) => w !== next)?.name ?? null,
-    no: mine.map((w) => outcomes[keyOf(w)]).find((o) => o && o !== 'ok') ?? null,
+    checking: proving,
+    unasked: waiting && !proving ? wallet!.name : null,
+    no: outcome && outcome !== 'ok' ? outcome : null,
   }
   return (
     <Entry

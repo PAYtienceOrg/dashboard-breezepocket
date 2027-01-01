@@ -189,7 +189,7 @@ npm run deploy
 
 To open the app to everyone again, delete both and deploy. With only one of them set nobody gets in.
 
-The gate keeps people out of these pages. The program on chain and the public API (`api.paytience.app`, `/api/base/*`) do not know about codes.
+The gate keeps people out of these pages. The program on chain and the public API (`api.paytience.app`) do not know about codes.
 
 To try it on your computer, run `npm run dev` in referral-paytience (codes `PAYTIENCE` and `ONEPLACE`, and `ONLYANN` for ann@example.com only), put `REFERRAL_API_URL=http://localhost:4000` and `REFERRAL_API_KEY=dev-site-key-not-for-production` in `.dev.vars`, then:
 

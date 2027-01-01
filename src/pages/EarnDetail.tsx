@@ -17,8 +17,6 @@ import {
 } from '../lib/mm'
 import { buildOpenPositionTx, openedPositionPda, usdcToBase, priceToBase, baseToUsdc, fromUnits } from '../lib/program'
 import { explorerAddr, explorerTx } from '../lib/config'
-import { BASE_STOCKS, isBaseStock } from '../lib/base'
-import BaseMarket from './BaseMarket'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th')
@@ -33,7 +31,7 @@ const TYPES: { id: OptionType; label: string }[] = [
 ]
 
 /** The terminal's strategy tabs for one asset. */
-export function useStrategyTabs(asset: string, type: OptionType): PanelTabs {
+function useStrategyTabs(asset: string, type: OptionType): PanelTabs {
   const navigate = useNavigate()
   return {
     items: TYPES,
@@ -66,7 +64,6 @@ export default function EarnDetail() {
   const asset = params.get('asset') || 'SOL'
   const type = (params.get('type') === 'put' ? 'put' : 'call') as OptionType
   const expiryParam = Number(params.get('expiry')) || null
-  if (isBaseStock(asset)) return <BaseMarket key={asset} asset={asset} type={type} expiryParam={params.get('expiry')} />
   if (asset === 'SOL') return <LiveMarket asset="SOL" mint={null} decimals={9} type={type} expiryParam={expiryParam} />
   return <AssetMarket asset={asset} type={type} expiryParam={expiryParam} />
 }
@@ -93,7 +90,7 @@ const stepFor = (x: number) => 10 ** Math.floor(Math.log10(x))
 /* ---------------------------------------------------------------------------------------- */
 
 /** The asset's live price, labelled, in the middle of the header row. */
-export function SpotPrice({ asset, spot }: { asset: string; spot: number | null }) {
+function SpotPrice({ asset, spot }: { asset: string; spot: number | null }) {
   return (
     <div className="ed-spot">
       <small><i className="live-dot" /><span>{asset}&nbsp;</span>price now</small>
@@ -102,11 +99,11 @@ export function SpotPrice({ asset, spot }: { asset: string; spot: number | null 
   )
 }
 
-export function HeaderChips({ asset, type }: { asset: string; type: OptionType }) {
+function HeaderChips({ asset, type }: { asset: string; type: OptionType }) {
   const navigate = useNavigate()
   const { health } = useDesk()
   // Every asset the backend reports, plus the one on screen until it has answered (or if it does not price it).
-  const quoted = [...(health?.assets?.map((a) => a.asset) ?? []), ...BASE_STOCKS.map((b) => b.symbol)]
+  const quoted = health?.assets?.map((a) => a.asset) ?? []
   const assets = quoted.includes(asset) ? quoted : [asset, ...quoted]
   return (
     <div className="ed-head-group">

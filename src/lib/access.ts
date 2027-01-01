@@ -4,8 +4,7 @@
  */
 import { createContext, useContext } from 'react'
 
-export type Chain = 'solana' | 'base'
-export type LinkedWallet = { chain: Chain; address: string }
+export type LinkedWallet = { chain: 'solana'; address: string }
 export type Access = { gate: 'off' } | { gate: 'on'; in: false } | { gate: 'on'; in: true; wallets: LinkedWallet[] }
 
 /** A no. `reason` is the server's; 'offline' when nothing answered, 'down' when the answer was not one of ours. */
@@ -48,8 +47,8 @@ export const enterCode = (email: string, code: string) => ask<{ in: true }>('cod
 export const forgetBrowser = () => ask<{ in: false }>('leave', {})
 
 /** The wallet signs a text, which is free. That lets its owner in, or links the wallet to who is in already. */
-export async function proveWallet({ chain, address }: LinkedWallet, sign: (text: string) => Promise<string>): Promise<void> {
-  const { id, message } = await ask<{ id: string; message: string }>('challenge', { chain, address })
+export async function proveWallet(address: string, sign: (text: string) => Promise<string>): Promise<void> {
+  const { id, message } = await ask<{ id: string; message: string }>('challenge', { chain: 'solana', address })
   await ask('prove', { id, signature: await sign(message) })
 }
 

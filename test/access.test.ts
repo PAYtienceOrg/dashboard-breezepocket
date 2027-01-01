@@ -85,13 +85,13 @@ test('on another address the cookie stays there', async () => {
 
 test('the other steps pass on what belongs to them', async () => {
   await ask('email', { email: 'you@example.com' })
-  await ask('challenge', { chain: 'base', address: '0x1' })
+  await ask('challenge', { chain: 'solana', address: 'abc' })
   await ask('prove', { id: 'i', signature: 's' }, { headers: { cookie: 'paytience_pass=mine' } })
   assert.deepEqual(
     calls.map((c) => [c.url.replace('https://referral.example', ''), c.body]),
     [
       ['/v1/emails', { email: 'you@example.com', source: 'app' }],
-      ['/v1/wallets/challenge', { chain: 'base', address: '0x1' }],
+      ['/v1/wallets/challenge', { chain: 'solana', address: 'abc' }],
       ['/v1/wallets/prove', { id: 'i', signature: 's' }],
     ],
   )

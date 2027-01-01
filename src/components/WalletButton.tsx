@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAccess } from '../lib/access'
+import { explorerAddr } from '../lib/config'
 import { useWallet } from '../lib/wallet'
-import { useBaseWallet } from '../hooks/useBaseWallet'
 
 export const shortAddr = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
@@ -10,9 +10,7 @@ export default function WalletButton() {
   const { ready, publicKey, wallet, identity, connecting, needsWallet, login, logout, exportKey } = useWallet()
   const { leave } = useAccess()
   const [open, setOpen] = useState(false)
-  const [copied, setCopied] = useState<string | null>(null)
-  // The Base wallet Privy makes alongside the Solana one, for Coinbase tokenized stocks.
-  const { address: baseAddr } = useBaseWallet()
+  const [copied, setCopied] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const addr = publicKey?.toBase58()
 
@@ -41,21 +39,21 @@ export default function WalletButton() {
         className="connect"
         disabled={!ready || connecting}
         onClick={login}
-        title={needsWallet ? 'Your wallet is not connected in this browser' : 'Log in with Google, a phone number or a Solana wallet: you get a Solana and a Base wallet'}
+        title={needsWallet ? 'Your wallet is not connected in this browser' : 'Log in with Google, a phone number or a Solana wallet'}
       >
-        <span className="connect-chain"><img src="/icons/solana.svg" alt="Solana" /><img className="connect-chain-2" src="/icons/base.svg" alt="Base" /></span>
+        <span className="connect-chain"><img src="/icons/solana.svg" alt="Solana" /></span>
         <span className="connect-label">{label}</span>
       </button>
     )
   }
 
-  const copy = async (a: string) => {
+  const copy = async () => {
     try {
-      await navigator.clipboard.writeText(a)
-      setCopied(a)
-      setTimeout(() => setCopied(null), 1500)
+      await navigator.clipboard.writeText(addr)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
     } catch {
-      /* clipboard blocked: the address is still shown in the menu */
+      /* clipboard blocked: the address is still behind the Explorer link */
     }
   }
 
@@ -72,21 +70,14 @@ export default function WalletButton() {
       >
         <span className="connect-chain">
           {wallet?.icon ? <img src={wallet.icon} alt={wallet.name} /> : <img src="/icons/solana.svg" alt="Solana" />}
-          <img className="connect-chain-2" src="/icons/base.svg" alt="Base" />
         </span>
         <span className="connect-label">{shortAddr(addr)}</span>
       </button>
       {open && (
         <div className="chip-menu connect-menu" role="menu" aria-label="Your account">
           {identity && <p className="connect-who" title={identity}>{identity}</p>}
-          <p className="connect-chain-head"><img src="/icons/solana.svg" alt="" />Solana <code>{shortAddr(addr)}</code></p>
-          <button type="button" role="menuitem" onClick={() => copy(addr)}>{copied === addr ? 'Copied' : 'Copy Solana address'}</button>
-          {baseAddr && (
-            <>
-              <p className="connect-chain-head"><img src="/icons/base.svg" alt="" />Base <code>{shortAddr(baseAddr)}</code></p>
-              <button type="button" role="menuitem" onClick={() => copy(baseAddr)}>{copied === baseAddr ? 'Copied' : 'Copy Base address'}</button>
-            </>
-          )}
+          <button type="button" role="menuitem" onClick={copy}>{copied ? 'Copied' : 'Copy address'}</button>
+          <a role="menuitem" href={explorerAddr(addr)} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>View on Solana Explorer</a>
           {exportKey && (
             <button type="button" role="menuitem" onClick={() => { setOpen(false); exportKey().catch(() => {}) }}>Export wallet key</button>
           )}
