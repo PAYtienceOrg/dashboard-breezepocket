@@ -115,6 +115,7 @@ Then both sides of the trade lock **atomically** in one transaction, and the use
 | --- | --- |
 | SOL Sell High / Buy Low | **Live end to end on devnet:** quote → sign → co-sign → settle |
 | WBTC, WETH, tokenized stocks, pre-IPO tokens | Listed on chain and quoted live by the desk. Frontend trading is being rolled out. |
+| HYPE | Ready here. It appears under Crypto by itself once the desk quotes it (branch `hype` of MM-system-breezepocket) and governance has listed it on chain. |
 | Settlement price posting | Manual scripts today; an automated oracle job is next |
 
 **Honest caveats:** this is devnet with a test USDC mint. The Alpaca feed is indicative, not consolidated OPRA. Pre-IPO pricing comes from a synthetic chain.

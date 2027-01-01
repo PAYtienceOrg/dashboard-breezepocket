@@ -61,6 +61,7 @@ const ASSET_NAMES: Record<string, string> = {
   SOL: 'Solana',
   WBTC: 'Wrapped Bitcoin',
   WETH: 'Wrapped Ether',
+  HYPE: 'Hyperliquid',
   JUP: 'Jupiter',
   PYTH: 'Pyth Network',
   RAY: 'Raydium',
