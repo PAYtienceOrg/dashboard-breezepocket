@@ -197,7 +197,7 @@ To try it on your computer, run `npm run dev` in referral-paytience (codes `PAYT
 npm run build && npx wrangler pages dev          # http://localhost:8788
 ```
 
-`npm test` checks the server part.
+To change the entry screen and see it at once, leave that running, put `VITE_GATE=on` in `.env.local` and start `npm run dev` beside it. `npm test` checks the server part.
 
 ### Run the backend and a desk
 
