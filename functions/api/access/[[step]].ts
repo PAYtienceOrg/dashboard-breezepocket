@@ -6,7 +6,6 @@
  *   POST /api/access/code       { email, code }     lets this browser in
  *   POST /api/access/challenge  { chain, address }  the text for a wallet to sign
  *   POST /api/access/prove      { id, signature }   lets this browser in, or links the wallet to who is in
- *   POST /api/access/invite     {}                  the visitor's own code, to give to friends
  *   POST /api/access/leave      {}                  this browser is out again
  *
  * The referral service decides (PAYtienceOrg/referral-paytience, docs/API.md there). This server asks it
@@ -26,11 +25,10 @@ const STEPS: Record<string, (b: Fields) => [path: string, body: Fields]> = {
   code: (b) => ['/v1/redeem', { email: b.email, code: b.code, source: 'app' }],
   challenge: (b) => ['/v1/wallets/challenge', { chain: b.chain, address: b.address }],
   prove: (b) => ['/v1/wallets/prove', { id: b.id, signature: b.signature }],
-  invite: () => ['/v1/invite', {}],
 }
 
 /** What the service can say no with, as far as a visitor can do something about it. Everything else is "down". */
-const REASONS = ['bad_email', 'unknown_code', 'code_used', 'code_expired', 'code_off', 'log_in', 'blocked', 'no_orders', 'bad_signature', 'no_pass', 'busy']
+const REASONS = ['bad_email', 'unknown_code', 'code_used', 'code_expired', 'code_off', 'not_yours', 'log_in', 'blocked', 'no_orders', 'bad_signature', 'busy']
 
 export const onRequest = async ({ request, env, params }: Context): Promise<Response> => {
   const url = env.REFERRAL_API_URL?.trim().replace(/\/+$/, '')

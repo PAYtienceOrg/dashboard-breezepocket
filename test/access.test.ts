@@ -87,15 +87,12 @@ test('the other steps pass on what belongs to them', async () => {
   await ask('email', { email: 'you@example.com' })
   await ask('challenge', { chain: 'base', address: '0x1' })
   await ask('prove', { id: 'i', signature: 's' }, { headers: { cookie: 'paytience_pass=mine' } })
-  says(200, { locked: true })
-  assert.deepEqual((await ask('invite', {})).data, { locked: true })
   assert.deepEqual(
     calls.map((c) => [c.url.replace('https://referral.example', ''), c.body]),
     [
       ['/v1/emails', { email: 'you@example.com', source: 'app' }],
       ['/v1/wallets/challenge', { chain: 'base', address: '0x1' }],
       ['/v1/wallets/prove', { id: 'i', signature: 's' }],
-      ['/v1/invite', {}],
     ],
   )
   assert.equal(calls[2].headers['x-pass'], 'mine')
@@ -105,6 +102,9 @@ test('a no is passed on with its reason, and how long to wait', async () => {
   says(410, { error: { reason: 'code_used', message: 'for developers' } })
   const used = await ask('code', { email: 'a@b.co', code: 'X' })
   assert.deepEqual([used.status, used.data, used.cookie], [410, { reason: 'code_used' }, null])
+  says(403, { error: { reason: 'not_yours' } })
+  const given = await ask('code', { email: 'a@b.co', code: 'X' })
+  assert.deepEqual([given.status, given.data, given.cookie], [403, { reason: 'not_yours' }, null])
   says(429, { error: { reason: 'busy' } }, { 'retry-after': '540' })
   const busy = await ask('code', { email: 'a@b.co', code: 'X' })
   assert.deepEqual([busy.status, busy.data, busy.headers.get('retry-after')], [429, { reason: 'busy' }, '540'])
@@ -132,7 +132,7 @@ test('leaving takes the cookie away', async () => {
 test('nothing else gets through', async () => {
   assert.equal((await ask('code', '{}', { headers: { 'content-type': 'text/plain' } })).status, 415) // a form on another site
   assert.equal((await ask('code')).status, 404) // GET
-  for (const step of ['admin', 'constructor', 'code/more', '../v1/admin/people']) assert.equal((await ask(step, {})).status, 404, step)
+  for (const step of ['admin', 'invite', 'constructor', 'code/more', '../v1/admin/people']) assert.equal((await ask(step, {})).status, 404, step)
   assert.equal(calls.length, 0)
   await ask('email', 'not json')
   assert.deepEqual(calls[0].body, { source: 'app' }) // the service says what is missing

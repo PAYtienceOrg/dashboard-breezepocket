@@ -9,9 +9,6 @@ export const WS_URL: string = import.meta.env.VITE_SOLANA_WS || 'wss://api.devne
  */
 export const API_URL_DEFAULT: string = import.meta.env.VITE_API_URL || import.meta.env.VITE_MM_URL || ''
 
-/** The landing page. A link with a friend's code leads there. */
-export const SITE_URL = 'https://paytience.app'
-
 /**
  * The Privy app that handles login and wallets. An App ID is public, so it ships with the
  * site; the app secret is for servers only and never belongs here.

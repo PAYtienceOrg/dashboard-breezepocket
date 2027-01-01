@@ -1,11 +1,10 @@
 import PageTitle from '../components/PageTitle'
 import Panel from '../components/Panel'
-import ReferralPanel from '../components/ReferralPanel'
 import { Mark } from '../components/Logo'
 import { useWallet } from '../lib/wallet'
 import { shortAddr } from '../components/WalletButton'
 
-const COLS = ['Period', 'Rank', 'Tier', 'Total points', 'Activity points', 'Referral points']
+const COLS = ['Period', 'Rank', 'Tier', 'Points']
 
 export default function Points() {
   const { publicKey } = useWallet()
@@ -14,7 +13,7 @@ export default function Points() {
     <section className="page">
       <PageTitle>Points</PageTitle>
       <div className="grid-12">
-        <Panel title="Points" className="span-6">
+        <Panel title="Points" className="span-12">
           <div className="pt-body">
             <div className="pt-main">
               <span className="pt-big">0.00</span>
@@ -26,13 +25,12 @@ export default function Points() {
             </div>
           </div>
         </Panel>
-        <ReferralPanel />
         <Panel title="History" className="span-12">
           <div className="pt-learn">
             <a className="link-u" href="#">Learn more about PAYtience Points.</a>
           </div>
           <div className="tbl-wrap">
-            <div className="tbl" style={{ gridTemplateColumns: 'repeat(6, 1fr)' }}>
+            <div className="tbl" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
               {COLS.map((c, i) => (
                 <div key={c} className={`tbl-h ${i === 0 ? '' : 'end'}`}>{c}</div>
               ))}

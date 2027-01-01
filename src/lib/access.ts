@@ -7,8 +7,6 @@ import { createContext, useContext } from 'react'
 export type Chain = 'solana' | 'base'
 export type LinkedWallet = { chain: Chain; address: string }
 export type Access = { gate: 'off' } | { gate: 'on'; in: false } | { gate: 'on'; in: true; wallets: LinkedWallet[] }
-/** The visitor's own code, to give to friends. It unlocks with their first order. */
-export type Invite = { code: string; uses: number; maxUses: number } | { locked: true } | { off: true }
 
 /** A no. `reason` is the server's; 'offline' when nothing answered, 'down' when the answer was not one of ours. */
 export class Refused extends Error {
@@ -48,7 +46,6 @@ export async function readAccess(): Promise<Access> {
 export const keepEmail = (email: string) => ask<{ ok: true }>('email', { email })
 export const enterCode = (email: string, code: string) => ask<{ in: true }>('code', { email, code })
 export const forgetBrowser = () => ask<{ in: false }>('leave', {})
-export const myInvite = () => ask<Invite>('invite', {})
 
 /** The wallet signs a text, which is free. That lets its owner in, or links the wallet to who is in already. */
 export async function proveWallet({ chain, address }: LinkedWallet, sign: (text: string) => Promise<string>): Promise<void> {

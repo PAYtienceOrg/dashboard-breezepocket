@@ -63,12 +63,14 @@ const dropFromAddress = () => {
 const hasKeyboard = () => matchMedia('(pointer: fine)').matches
 
 const ENDED = 'That code has ended. Ask for a new one.'
+const NOT_YOURS = 'Your code only works with the email it was sent to.'
 const NO: Record<string, string> = {
   bad_email: "That doesn't look like an email address.",
   unknown_code: "We don't know that code. Check it for typos.",
   code_used: 'That code is used up. Ask for another one.',
   code_expired: ENDED,
   code_off: ENDED,
+  not_yours: NOT_YOURS,
   log_in: 'This email is in already. Log in below with your account.',
   blocked: "This email can't get in.",
   offline: 'No connection. Check it, then try again.',
@@ -81,14 +83,17 @@ const sayNo = (e: unknown) => {
 
 function CodeForm({ onIn }: { onIn: () => Promise<void> }) {
   const [invited] = useState(codeInAddress)
+  /** Typed already, before the email was changed. */
+  const [kept, setKept] = useState('')
   const [email, setEmail] = useState(savedEmail)
   const [busy, setBusy] = useState(false)
   const [no, setNo] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const step = email ? 'code' : 'email'
+  const brought = kept || invited
 
   // One field for both, so that a phone's keyboard stays open.
-  useLayoutEffect(() => { field.current!.value = step === 'code' ? invited : '' }, [step, invited])
+  useLayoutEffect(() => { field.current!.value = step === 'code' ? brought : '' }, [step, brought])
 
   const enter = async (address: string, code: string) => {
     await enterCode(address, code)
@@ -107,7 +112,7 @@ function CodeForm({ onIn }: { onIn: () => Promise<void> }) {
         await keepEmail(typed)
         saveEmail(typed)
         setEmail(typed)
-        if (invited) await enter(typed, invited)
+        if (brought) await enter(typed, brought)
       }
     } catch (error) {
       setNo(sayNo(error))
@@ -117,6 +122,7 @@ function CodeForm({ onIn }: { onIn: () => Promise<void> }) {
     }
   }
   const startAgain = () => {
+    setKept(no === NOT_YOURS ? field.current!.value.trim() : '')
     saveEmail('')
     setEmail('')
     setNo('')
@@ -143,7 +149,7 @@ function CodeForm({ onIn }: { onIn: () => Promise<void> }) {
       </button>
       <p id="gate-say" className={`gate-say ${no ? 'is-no' : ''}`} role="status">
         {no || (step === 'email'
-          ? invited ? "You're invited. Your email is all we need." : "No code yet? Leave your email and we'll write to you."
+          ? kept ? 'We keep your code. Type the email it was sent to.' : invited ? "You're invited. Got it by email? Use that one." : "No code yet? Leave your email and we'll write to you."
           : <>Your email is saved. No code yet? We'll write to <b>{email}</b>.</>)}
         {step === 'code' && <> <button type="button" className="link-u" onClick={startAgain}>Use another email</button></>}
       </p>

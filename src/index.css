@@ -1200,13 +1200,10 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .pt-big { font-size: 48px; line-height: 56px; font-weight: 500; letter-spacing: -0.035em; }
 .pt-foot { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-top: 1px solid var(--line); }
 .pt-stat { display: flex; flex-direction: column; }
-.pt-stat.end { text-align: right; }
-.pt-code { letter-spacing: 0.04em; user-select: all; }
 .pt-stat span { font-weight: 700; }
 .pt-stat small { font-size: 12px; line-height: 18px; color: var(--ink-3); }
 .pt-badge { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); }
 .pt-badge img { height: 18px; width: auto; }
-.pt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .pt-main .btn { max-width: 100%; }
 .pt-learn { padding: 16px 24px 12px; font-size: 14px; }
 .link-u { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }

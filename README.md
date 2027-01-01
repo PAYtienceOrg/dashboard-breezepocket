@@ -167,12 +167,11 @@ The Privy App ID is public and ships with the site; set `VITE_PRIVY_APP_ID` to u
 
 ### Access with a code
 
-At launch the app opens with a code. Which codes exist, who used them and who they came from is kept by the referral service ([referral-paytience](https://github.com/PAYtienceOrg/referral-paytience), private). This app only asks it, from its own server:
+At launch the app opens with a code. Only the team gives out codes, on the [admin page](https://github.com/PAYtienceOrg/admin-paytience) (private); nobody gets one to pass on, and most work with one email only. Which codes exist, who was given which one and who used them is kept by the referral service ([referral-paytience](https://github.com/PAYtienceOrg/referral-paytience), private). This app only asks it, from its own server:
 
 - `functions/api/access/[[step]].ts` is that server part. It holds the key, and keeps the visitor's pass in the cookie `paytience_pass`, which no script can read. The landing page sets the same cookie, so whoever got in there is in here too.
 - `src/components/AccessGate.tsx` stands between the visitor and the pages. `Entry.tsx` is the entry screen: an email, which is kept also without a code, then the code.
 - Someone who logs in with a wallet that is known, or that has an order on chain, needs no code. After getting in, the visitor's wallets are linked by a signature, without a window for a wallet made by Privy. Logging out also forgets the browser.
-- The Points page shows the visitor's own code for friends, once they have placed an order.
 
 **The gate is off until both of these are set** in the Cloudflare project (Settings, Variables and Secrets, as secrets). They only count for deployments made after that:
 
@@ -191,7 +190,7 @@ To open the app to everyone again, delete both and deploy. With only one of them
 
 The gate keeps people out of these pages. The program on chain and the public API (`api.paytience.app`, `/api/base/*`) do not know about codes.
 
-To try it on your computer, run `npm run dev` in referral-paytience (codes `PAYTIENCE` and `ONEPLACE`), put `REFERRAL_API_URL=http://localhost:4000` and `REFERRAL_API_KEY=dev-site-key-not-for-production` in `.dev.vars`, then:
+To try it on your computer, run `npm run dev` in referral-paytience (codes `PAYTIENCE` and `ONEPLACE`, and `ONLYANN` for ann@example.com only), put `REFERRAL_API_URL=http://localhost:4000` and `REFERRAL_API_KEY=dev-site-key-not-for-production` in `.dev.vars`, then:
 
 ```bash
 npm run build && npx wrangler pages dev          # http://localhost:8788
@@ -226,7 +225,7 @@ Endpoints the app uses: `GET /health`, `GET /expiries`, `GET /board`, `POST /rfq
 | `/earn?asset=…&type=call\|put` | Strike picker, amount, upfront-yield preview and payoff summary |
 | `/vaults`, `/vault/:id` | Thesis Vaults (preview) |
 | `/dashboard` | Income, chart and positions, with **Settle** once a price is posted. `?as=<pubkey>` views any wallet read-only. |
-| `/points`, `/leaderboard` | Points and leaderboard (preview), and the visitor's own referral code |
+| `/points`, `/leaderboard` | Points and leaderboard (preview) |
 
 Key files: `src/pages/EarnDetail.tsx` (quote and open flow), `src/lib/program.ts` (on-chain client), `src/lib/mm.ts` (backend and desk client), `src/idl/` (Anchor IDL), `src/components/AccessGate.tsx` (who may use the app).
 
