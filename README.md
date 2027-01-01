@@ -235,8 +235,10 @@ Key files: `src/pages/EarnDetail.tsx` (quote and open flow), `src/lib/program.ts
 Hosted on Cloudflare Pages at https://app.paytience.app (also https://breezepocket-app.pages.dev).
 
 ```bash
-npm run deploy
+VITE_API_URL=https://api.paytience.app npm run deploy      # PowerShell: $env:VITE_API_URL = 'https://api.paytience.app'; npm run deploy
 ```
+
+`VITE_API_URL` goes into the build (it can also stand in `.env`). Without it the site looks for a backend on the visitor's own computer, and everyone reads "Market-maker backend offline".
 
 `public/_redirects` sends every path to `index.html` for client-side routing. `public/_headers` sets long-lived caching for hashed assets.
 
