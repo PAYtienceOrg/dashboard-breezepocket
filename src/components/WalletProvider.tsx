@@ -8,8 +8,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { PrivyProvider, usePrivy, type PrivyClientConfig, type User, type WalletWithMetadata } from '@privy-io/react-auth'
-import { toSolanaWalletConnectors, useCreateWallet, useExportWallet, useSignTransaction, useWallets } from '@privy-io/react-auth/solana'
-import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit'
+import { toSolanaWalletConnectors, useCreateWallet, useExportWallet, useSignMessage, useSignTransaction, useWallets } from '@privy-io/react-auth/solana'
+import { createSolanaRpc, createSolanaRpcSubscriptions, getBase58Decoder } from '@solana/kit'
 import { PublicKey, Transaction, type Connection } from '@solana/web3.js'
 import { baseSepolia } from 'viem/chains'
 import { PRIVY_APP_ID, PRIVY_CLIENT_ID, RPC_URL, SOLANA_CHAIN, WS_URL } from '../lib/config'
@@ -24,6 +24,7 @@ function Account({ children }: { children: ReactNode }) {
   const { ready, authenticated, user, login: openLogin, logout, connectWallet } = usePrivy()
   const { wallets, ready: walletsReady } = useWallets()
   const { signTransaction: signWith } = useSignTransaction()
+  const { signMessage: signTextWith } = useSignMessage()
   const { createWallet } = useCreateWallet()
   const { exportWallet } = useExportWallet()
 
@@ -80,6 +81,15 @@ function Account({ children }: { children: ReactNode }) {
     [signer, signWith],
   )
 
+  const signMessage = useCallback(
+    async (text: string) => {
+      if (!signer) throw new Error('Log in first.')
+      const { signature } = await signTextWith({ message: new TextEncoder().encode(text), wallet: signer })
+      return getBase58Decoder().decode(signature)
+    },
+    [signer, signTextWith],
+  )
+
   const sendTransaction = useCallback(
     async (tx: Transaction, connection: Connection) => {
       const signed = await signTransaction(tx)
@@ -111,9 +121,10 @@ function Account({ children }: { children: ReactNode }) {
       logout,
       exportKey,
       signTransaction,
+      signMessage,
       sendTransaction,
     }),
-    [ready, publicKey, connecting, wallet, user, ownWalletMissing, login, logout, exportKey, signTransaction, sendTransaction],
+    [ready, publicKey, connecting, wallet, user, ownWalletMissing, login, logout, exportKey, signTransaction, signMessage, sendTransaction],
   )
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>

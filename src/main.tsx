@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import './index.css'
 import { WalletProvider } from './components/WalletProvider'
+import { AccessGate } from './components/AccessGate'
 import App from './App'
 import Earn from './pages/Earn'
 import EarnDetail from './pages/EarnDetail'
@@ -25,20 +26,22 @@ document.addEventListener('error', (e) => {
 function Root() {
   return (
     <WalletProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<App />}>
-            <Route index element={<Earn />} />
-            <Route path="earn" element={<EarnDetail />} />
-            <Route path="vaults" element={<Vaults />} />
-            <Route path="vault/:id" element={<VaultDetail />} />
-            <Route path="dashboard" element={<Dashboard />} />
-            <Route path="points" element={<Points />} />
-            <Route path="leaderboard" element={<Leaderboard />} />
-            <Route path="*" element={<Earn />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <AccessGate>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<App />}>
+              <Route index element={<Earn />} />
+              <Route path="earn" element={<EarnDetail />} />
+              <Route path="vaults" element={<Vaults />} />
+              <Route path="vault/:id" element={<VaultDetail />} />
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="points" element={<Points />} />
+              <Route path="leaderboard" element={<Leaderboard />} />
+              <Route path="*" element={<Earn />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </AccessGate>
     </WalletProvider>
   )
 }

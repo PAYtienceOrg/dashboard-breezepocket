@@ -28,6 +28,7 @@ dist-ssr
 
 # local endpoints
 .env
+.dev.vars
 
 # Foundry (base/)
 base/out

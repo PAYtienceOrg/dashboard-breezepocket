@@ -1156,12 +1156,52 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .settle-btn:hover:not(:disabled) { background: var(--primary-hover); color: #fff; }
 .settle-btn:disabled { background: var(--surface-3); color: var(--ink-3); }
 
+/* ---------- The entry screen (components/Entry) ---------- */
+.gate-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 40px 16px; }
+.gate-title { font-size: 48px; line-height: 50px; font-weight: 400; letter-spacing: -0.04em; text-align: center; }
+.gate-card { width: 100%; max-width: 440px; }
+.gate-form { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.gate-form label { font-weight: 700; line-height: 20px; }
+.gate-form input {
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  outline: none;
+  background: var(--control);
+  font-size: 18px;
+  font-weight: 500;
+}
+.gate-form input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.gate-form input[aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+.gate-form input::placeholder { font-weight: 400; color: var(--ink-3); }
+.gate-form input[name="code"]:not(:placeholder-shown) { text-transform: uppercase; letter-spacing: 0.06em; }
+/* Always two lines high, so nothing jumps when it says something else. */
+.gate-say { min-height: 40px; font-size: 14px; line-height: 20px; color: var(--ink-2); overflow-wrap: anywhere; text-wrap: pretty; }
+.gate-say.is-no { color: var(--red); }
+.gate-login { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 77px; padding: 16px 24px; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+.gate-login:first-child { border-top: 0; }
+.gate-login .btn { flex: none; }
+/* Nothing is known yet. Most answers come before this shows. */
+.is-checking .logo { animation: gate-wait 0.3s 0.8s both; }
+@keyframes gate-wait { from { opacity: 0; } }
+@media (max-width: 640px) {
+  .gate-main { justify-content: flex-start; padding-top: 48px; }
+  .gate-title { font-size: 32px; line-height: 36px; }
+  .gate-form { padding: 20px 16px; }
+  .gate-login { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .is-checking .logo { animation-duration: 0s; } }
+
 /* ---------- Points ---------- */
 .pt-body { flex: 1; display: flex; flex-direction: column; min-height: 320px; }
 .pt-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 32px 16px; text-align: center; }
 .pt-big { font-size: 48px; line-height: 56px; font-weight: 500; letter-spacing: -0.035em; }
 .pt-foot { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-top: 1px solid var(--line); }
 .pt-stat { display: flex; flex-direction: column; }
+.pt-stat.end { text-align: right; }
+.pt-code { letter-spacing: 0.04em; user-select: all; }
 .pt-stat span { font-weight: 700; }
 .pt-stat small { font-size: 12px; line-height: 18px; color: var(--ink-3); }
 .pt-badge { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); }

@@ -1,5 +1,6 @@
 import PageTitle from '../components/PageTitle'
 import Panel from '../components/Panel'
+import ReferralPanel from '../components/ReferralPanel'
 import { Mark } from '../components/Logo'
 import { useWallet } from '../lib/wallet'
 import { shortAddr } from '../components/WalletButton'
@@ -25,20 +26,7 @@ export default function Points() {
             </div>
           </div>
         </Panel>
-        <Panel title="Referral" className="span-6">
-          <div className="pt-body">
-            <div className="pt-main">
-              <span>Open one position to unlock your referral code</span>
-              <div className="pt-row">
-                <button type="button" className="btn" disabled style={{ width: 192 }}>Copy</button>
-                <button type="button" className="btn" disabled style={{ width: 192 }}>Share on X</button>
-              </div>
-            </div>
-            <div className="pt-foot">
-              <div className="pt-stat"><span>0</span><small>Users referred</small></div>
-            </div>
-          </div>
-        </Panel>
+        <ReferralPanel />
         <Panel title="History" className="span-12">
           <div className="pt-learn">
             <a className="link-u" href="#">Learn more about PAYtience Points.</a>

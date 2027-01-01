@@ -7,7 +7,8 @@ import { useCreateWallet, usePrivy, useWallets } from '@privy-io/react-auth'
 import { createWalletClient, custom, type Address } from 'viem'
 import { BASE_CHAIN } from '../lib/base'
 
-export function useBaseWallet() {
+/** `watch`: only looks, and leaves making a missing wallet to the page. */
+export function useBaseWallet({ watch = false } = {}) {
   const { ready, authenticated, login } = usePrivy()
   const { wallets, ready: walletsReady } = useWallets()
   const { createWallet } = useCreateWallet()
@@ -15,10 +16,10 @@ export function useBaseWallet() {
   const creating = useRef(false)
 
   useEffect(() => {
-    if (!ready || !walletsReady || !authenticated || wallet || creating.current) return
+    if (watch || !ready || !walletsReady || !authenticated || wallet || creating.current) return
     creating.current = true
     createWallet().catch(() => { creating.current = false })
-  }, [ready, walletsReady, authenticated, wallet, createWallet])
+  }, [watch, ready, walletsReady, authenticated, wallet, createWallet])
 
   const walletClient = useCallback(async () => {
     if (!wallet) throw new Error('Your Base wallet is still being set up.')
@@ -32,6 +33,8 @@ export function useBaseWallet() {
     authenticated,
     login,
     address: (wallet?.address as Address | undefined) ?? null,
+    /** Made by Privy for this account, as opposed to the visitor's own EVM wallet. */
+    embedded: wallet?.walletClientType === 'privy',
     walletClient,
   }
 }

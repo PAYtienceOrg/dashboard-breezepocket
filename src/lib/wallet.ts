@@ -33,6 +33,8 @@ export type WalletState = {
   exportKey: (() => Promise<void>) | null
   /** Adds this wallet's signature and leaves every other signature slot as it was. */
   signTransaction: (tx: Transaction) => Promise<Transaction>
+  /** Signs a text, to show whose wallet this is. Returns the signature in base58. */
+  signMessage: (text: string) => Promise<string>
   /** Signs, then broadcasts through `connection`. The wallet must be the fee payer. */
   sendTransaction: (tx: Transaction, connection: Connection) => Promise<string>
 }
@@ -50,6 +52,7 @@ export const WalletContext = createContext<WalletState>({
   logout: async () => {},
   exportKey: null,
   signTransaction: notReady,
+  signMessage: notReady,
   sendTransaction: notReady,
 })
 

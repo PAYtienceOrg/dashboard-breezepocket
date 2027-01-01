@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAccess } from '../lib/access'
 import { useWallet } from '../lib/wallet'
 import { useBaseWallet } from '../hooks/useBaseWallet'
 
@@ -7,6 +9,8 @@ export const shortAddr = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 /** Log in; once logged in, the address with a small account menu behind it. */
 export default function WalletButton() {
   const { ready, publicKey, wallet, identity, connecting, needsWallet, login, logout, exportKey } = useWallet()
+  const { gated, leave } = useAccess()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
   // The Base wallet Privy makes alongside the Solana one, for Coinbase tokenized stocks.
@@ -85,10 +89,11 @@ export default function WalletButton() {
               <button type="button" role="menuitem" onClick={() => copy(baseAddr)}>{copied === baseAddr ? 'Copied' : 'Copy Base address'}</button>
             </>
           )}
+          {gated && <button type="button" role="menuitem" onClick={() => { setOpen(false); navigate('/points') }}>Invite friends</button>}
           {exportKey && (
             <button type="button" role="menuitem" onClick={() => { setOpen(false); exportKey().catch(() => {}) }}>Export wallet key</button>
           )}
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); logout().catch(() => {}) }}>Log out</button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); logout().then(leave).catch(() => {}) }}>Log out</button>
         </div>
       )}
     </div>
