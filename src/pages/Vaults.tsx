@@ -10,6 +10,7 @@ type Vault = {
   icon: string
   body: string
   bullets?: string[]
+  /** Its own page. Only for a vault that takes deposits; the others say "Coming Soon". */
   href?: string
 }
 
@@ -19,7 +20,7 @@ const VAULTS: Vault[] = [
     title: 'PAXG Vol Income Vault',
     subtitle: 'Paxos Gold',
     sentiment: 'Neutral - Bullish',
-    apr: '8%',
+    apr: 'TBA',
     icon: iconFor('PAXG'),
     body: 'An institutional-grade vault that runs a Biweekly automated Sell High strategy on PAXG (Tokenized Gold). Depositors earn option premium yield and choose how to receive it — Compounding mode reinvests premiums into more PAXG to grow your position over time, while Income mode pays premiums out as a steady yield stream.',
     bullets: [
@@ -27,7 +28,6 @@ const VAULTS: Vault[] = [
       'Generate “income” from Gold.',
       'A bet on systemic central bank buying.',
     ],
-    href: '/vault/paxg',
   },
   {
     id: 'reserve',
@@ -39,20 +39,20 @@ const VAULTS: Vault[] = [
     body: "AI-powered vault for the assets the future saves in: Bitcoin's digital scarcity, gold's tokenized permanence, compute's productive power. It reads real-time volatility and directional price signals, entering Sell High positions only at optimal sweet spots — maximizing yield, avoids sacrificing the explosive upside.",
   },
   {
-    id: 'qqqon',
-    title: 'QQQon Principal Protected Vault',
-    subtitle: 'QQQon',
+    id: 'qqqx',
+    title: 'QQQx Principal Protected Vault',
+    subtitle: 'QQQx',
     sentiment: 'Bullish Skew',
     apr: 'TBA',
-    icon: '/icons/qqqon.svg',
-    body: "A vault that runs an automated capital protection strategy backed by fixed-income assets and long call options on QQQon. Depositors secure 100% principal protection against market drops while capturing upward price movements of the Nasdaq-100 Index. Profits are generated in this vault when the QQQon options expire in-the-money, capturing the asset's positive price appreciation above the entry strike.",
+    icon: iconFor('QQQx'),
+    body: "A vault that runs an automated capital protection strategy backed by fixed-income assets and long call options on QQQx. Depositors secure 100% principal protection against market drops while capturing upward price movements of the Nasdaq-100 Index. Profits are generated in this vault when the QQQx options expire in-the-money, capturing the asset's positive price appreciation above the entry strike.",
   },
   {
     id: 'tsla',
     title: 'TSLAon Vol Income Vault',
     subtitle: 'Tesla (Tokenized Stock)',
     sentiment: 'Neutral - Bullish',
-    apr: '14%',
+    apr: 'TBA',
     icon: iconFor('TSLAon'),
     body: 'An institutional-grade vault that runs a Biweekly automated Sell High strategy on TSLAon (Tokenized Tesla stock). Tesla carries some of the richest implied volatility among large caps, so depositors earn elevated option premium yield — Compounding mode reinvests premiums into more TSLAon, while Income mode pays premiums out as a steady yield stream.',
     bullets: [
@@ -60,14 +60,13 @@ const VAULTS: Vault[] = [
       'Generate income from tokenized equity exposure onchain.',
       'A bet on continued retail and institutional demand for TSLA.',
     ],
-    href: '/vault/tsla',
   },
   {
     id: 'hynix',
     title: 'HYNIXon Vol Income Vault',
     subtitle: 'SK Hynix (Tokenized Stock)',
     sentiment: 'Bullish',
-    apr: '12%',
+    apr: 'TBA',
     icon: iconFor('HYNIXon'),
     body: 'A vault that runs a Biweekly automated Sell High strategy on HYNIXon (Tokenized SK Hynix stock), the leading supplier of high-bandwidth memory for AI accelerators. Depositors earn option premium yield on top of their exposure to the AI memory supercycle, with Compounding or Income payout modes.',
     bullets: [
@@ -75,25 +74,24 @@ const VAULTS: Vault[] = [
       'Income from the AI memory supercycle, settled onchain.',
       'A bet on sustained AI data-center capex.',
     ],
-    href: '/vault/hynix',
   },
   {
     id: 'nvda',
-    title: 'NVDAon Vol Income Vault',
+    title: 'NVDAx Vol Income Vault',
     subtitle: 'NVIDIA (Tokenized Stock)',
     sentiment: 'Bullish',
     apr: 'TBA',
-    icon: iconFor('NVDAon'),
-    body: 'A Biweekly automated Sell High strategy on NVDAon (Tokenized NVIDIA stock). Strikes are set out-of-the-money to keep most of the upside of the leading AI compute franchise while harvesting its option premium as yield.',
+    icon: iconFor('NVDAx'),
+    body: 'A Biweekly automated Sell High strategy on NVDAx (Tokenized NVIDIA stock). Strikes are set out-of-the-money to keep most of the upside of the leading AI compute franchise while harvesting its option premium as yield.',
   },
   {
     id: 'spy',
-    title: 'SPYon Principal Protected Vault',
+    title: 'SPYx Principal Protected Vault',
     subtitle: 'S&P 500 (Tokenized ETF)',
     sentiment: 'Bullish Skew',
     apr: 'TBA',
-    icon: iconFor('SPYon'),
-    body: 'An automated capital protection strategy backed by fixed-income assets and long call options on SPYon. Depositors secure 100% principal protection against market drops while capturing upward moves of the S&P 500 Index when the options expire in-the-money.',
+    icon: iconFor('SPYx'),
+    body: 'An automated capital protection strategy backed by fixed-income assets and long call options on SPYx. Depositors secure 100% principal protection against market drops while capturing upward moves of the S&P 500 Index when the options expire in-the-money.',
   },
   {
     id: 'xag',
@@ -151,27 +149,24 @@ export default function Vaults() {
   const featured = VAULTS[0]
   return (
     <section className="vaults">
-      <Link to={featured.href!} className="vbanner" aria-label="Open featured vault">
+      <div className="vbanner">
         <div className="vbanner-top">
-          <span className="vbanner-live"><b>Live Now</b>{featured.title}</span>
+          <span>Coming soon · {featured.title}</span>
           <span className="vbanner-chip">Bi-weekly <span>Epoch</span></span>
         </div>
         <div className="vbanner-body">
           <div>
-            <div className="vbanner-kicker">Deposit anytime to join the next epoch</div>
             <h2>Earn yield on <img src={featured.icon} alt="" /> PAXG</h2>
             <p className="vbanner-lead">
               Cautiously bullish on gold? Let option premium cushion your downside with low-delta, out-of-the-money Sell High positions – and keep most of the upside.
             </p>
-            <span className="vbanner-cta">Deposit Now <span aria-hidden="true">→</span></span>
           </div>
           <div className="vbanner-apr">
-            <strong>{featured.apr}<sup>*</sup></strong>
+            <strong>{featured.apr}</strong>
             <span>APR from Premiums</span>
           </div>
         </div>
-        <div className="vbanner-note">*APR for the current epoch. Past performance is not indicative of future returns.</div>
-      </Link>
+      </div>
 
       <div className="vsection">
         <h1>Thesis Vaults</h1>

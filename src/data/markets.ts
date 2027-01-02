@@ -7,18 +7,40 @@ export const CHAINS: Record<ChainId, { name: string; icon: string }> = {
   101: { name: 'Solana', icon: '/icons/solana.svg' },
 }
 
+/** What people can trade at launch, in the order the pages show it. */
+export const LAUNCH = ['WBTC', 'WETH', 'SOL', 'HYPE', 'GOOGLx', 'NVDAx', 'SPYx', 'QQQx']
+/** Shown faded under the launch list, whether or not a market maker quotes them. To launch one, move it up. */
+export const SOON = [
+  'TSLAon', 'AAPLon', 'MSFTon', 'AMZNon', 'METAon', 'NFLXon', 'COINon', 'MSTRon', 'XAGon', 'PAXG', 'SKR',
+  'ANTHROPIC', 'OPENAI', 'SPACEX', 'ANDURIL', 'NEURALINK', 'FIGUREAI', 'KALSHI', 'POLYMARKET',
+]
+/**
+ * open: orders can be opened now · waiting: on the launch list, but no market maker trades it yet ·
+ * soon: only announced · none: on neither list, so not shown at all. This only decides what can be
+ * opened: orders that exist already are shown and settled on the Dashboard, whatever their asset.
+ */
+export type AssetState = 'open' | 'waiting' | 'soon' | 'none'
+export const stateOf = (asset: string, desk?: { tradable: boolean; mint?: string | null } | null): AssetState =>
+  LAUNCH.includes(asset)
+    ? desk?.tradable && (asset === 'SOL' || desk.mint) ? 'open' : 'waiting'
+    : SOON.includes(asset) ? 'soon' : 'none'
+
 /** PreStocks tokens (prestocks.com) with a logo on its site. */
 const PRESTOCKS = new Set(['ANTHROPIC', 'OPENAI', 'SPACEX', 'ANDURIL', 'NEURALINK', 'FIGUREAI', 'KALSHI', 'POLYMARKET'])
 /** Icons kept as PNG; every other one is `/icons/<symbol>.svg`. */
 const PNG_ICONS = new Set(['PAXG', 'SKR'])
 
-/** Artwork is optional: an asset the backend lists without a file here falls back to `letterIcon`. */
+/**
+ * Artwork is optional: an asset without a file here falls back to `letterIcon`. A share has one
+ * icon, whoever issues its token: NVDAx (xStocks) shows nvdaon.svg, and so does an old order in
+ * NVDAon (Ondo) on the Dashboard.
+ */
 export const iconFor = (symbol: string) =>
   PNG_ICONS.has(symbol)
     ? `/icons/${symbol.toLowerCase()}.png`
     : PRESTOCKS.has(symbol)
       ? `https://prestocks.com/logos/${symbol.toLowerCase()}.png`
-      : `/icons/${symbol.toLowerCase()}.svg`
+      : `/icons/${symbol.replace(/x$/, 'on').toLowerCase()}.svg`
 
 /** A stand-in icon, the asset's initial on a disc, for an asset icon that failed to load. */
 export const letterIcon = (iconUrl: string) => {
@@ -35,22 +57,21 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'etf', label: 'ETF' },
   { id: 'prestocks', label: 'Pre-stocks' },
 ]
-const ETFS = new Set(['SPYon', 'QQQon', 'XAGon'])
-/**
- * Where the market maker prices an asset places it: PreStocks tokens, US-listed names
- * (Alpaca), and crypto for everything else. Two things the venue cannot tell are kept
- * here: which US-listed names are ETFs (XAGon tracks a silver ETF), and PAXG, a
- * gold-backed crypto token that is priced off a gold ETF.
- */
-export const categoryOf = (asset: string, venue: string | null): Category =>
-  venue === 'prestocks' ? 'prestocks' : ETFS.has(asset) ? 'etf' : venue === 'alpaca' && asset !== 'PAXG' ? 'stocks' : 'crypto'
+const ETFS = new Set(['SPYx', 'QQQx', 'XAGon'])
+/** Tokens of US shares end in a small "x" (xStocks) or "on" (Ondo). XAGon tracks a silver ETF. */
+export const categoryOf = (asset: string): Category =>
+  PRESTOCKS.has(asset) ? 'prestocks' : ETFS.has(asset) ? 'etf' : /(x|on)$/.test(asset) ? 'stocks' : 'crypto'
 
-/** Long-form labels shown under the ticker on the Earn table. Optional: an asset without one shows its underlying. */
+/** Long-form labels shown under the ticker on the Earn table. Optional: an asset without one shows its ticker. */
 const ASSET_NAMES: Record<string, string> = {
   SOL: 'Solana',
   WBTC: 'Wrapped Bitcoin',
   WETH: 'Wrapped Ether',
   HYPE: 'Hyperliquid',
+  GOOGLx: 'Alphabet',
+  NVDAx: 'NVIDIA',
+  SPYx: 'S&P 500 ETF',
+  QQQx: 'Nasdaq-100 ETF',
   JUP: 'Jupiter',
   PYTH: 'Pyth Network',
   RAY: 'Raydium',
@@ -58,14 +79,10 @@ const ASSET_NAMES: Record<string, string> = {
   PAXG: 'Tokenized Gold',
   XAGon: 'Tokenized Silver',
   TSLAon: 'Tesla',
-  NVDAon: 'NVIDIA',
   HYNIXon: 'SK Hynix',
-  SPYon: 'S&P 500 ETF',
-  QQQon: 'Nasdaq-100 ETF',
   AAPLon: 'Apple',
   MSFTon: 'Microsoft',
   AMZNon: 'Amazon',
-  GOOGLon: 'Alphabet',
   METAon: 'Meta Platforms',
   NFLXon: 'Netflix',
   COINon: 'Coinbase',
@@ -79,7 +96,7 @@ const ASSET_NAMES: Record<string, string> = {
   KALSHI: 'Kalshi',
   POLYMARKET: 'Polymarket',
 }
-export const assetName = (asset: string, underlying?: string | null) => ASSET_NAMES[asset] ?? underlying ?? asset
+export const assetName = (asset: string) => ASSET_NAMES[asset] ?? asset
 
 export type Market = {
   asset: string
@@ -89,11 +106,7 @@ export type Market = {
   type: OptionType
 }
 
-/**
- * The market for one asset and strategy. There is no list of assets here: the pages show
- * whatever the backend reports (`health.assets`), and every asset it reports has both
- * strategies. Sell High locks the asset itself, Buy Low locks USDC.
- */
+/** The market for one asset and strategy; every asset has both. Sell High locks the asset itself, Buy Low locks USDC. */
 export const marketOf = (asset: string, type: OptionType): Market => ({
   asset, chainId: SOLANA, collateral: type === 'call' ? asset : 'USDC', strike: 'USDC', type,
 })

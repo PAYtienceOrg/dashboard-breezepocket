@@ -31,7 +31,7 @@ const WarnIcon = () => (
 export default function VaultDetail() {
   const { id = '' } = useParams()
   const v = VAULT_DETAILS[id]
-  const { connected, publicKey, login } = useWallet()
+  const { connected, publicKey } = useWallet()
   const [mode, setMode] = useState<'deposit' | 'withdraw'>('deposit')
   const [amount, setAmount] = useState('')
   const [more, setMore] = useState(false)
@@ -175,13 +175,7 @@ export default function VaultDetail() {
               <div><dt>Network</dt><dd><img src="/icons/solana.svg" alt="" />Solana</dd></div>
               <div><dt>{mode === 'deposit' ? 'Deposit Amount' : 'Withdraw Amount'}</dt><dd>{qty ? qty.toLocaleString('en-US', { maximumFractionDigits: 6 }) : 0} {v.asset}</dd></div>
             </dl>
-            {connected ? (
-              <button type="button" className="vd-cta" disabled={qty <= 0 || qty > balance}>
-                {qty <= 0 ? `Enter ${mode} amount` : qty > balance ? 'Insufficient balance' : mode === 'deposit' ? 'Deposit' : 'Request Withdrawal'}
-              </button>
-            ) : (
-              <button type="button" className="vd-cta" onClick={login}>Log in</button>
-            )}
+            <button type="button" className="vd-cta" disabled>Coming soon</button>
             {connected && publicKey && <div className="vd-wallet">Connected: {short(publicKey.toBase58())}</div>}
             <div className="vd-warn">
               <WarnIcon />

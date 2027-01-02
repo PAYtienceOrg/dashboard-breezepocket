@@ -4,7 +4,7 @@
 
 PAYtience lets anyone on Solana earn yield **upfront** by committing to *sell an asset higher* or *buy it lower* than today's price. You pick a target price and a date, sign once, and the yield lands in your wallet in the same transaction. When the date comes, you either keep your asset or swap it at the price you chose. In both cases you keep the yield.
 
-It works for SOL, bridged BTC and ETH, tokenized US stocks (TSLA, NVDA, SPY, …) and pre-IPO tokens (SpaceX, Anthropic, OpenAI, …).
+At launch it works for eight assets: WBTC, WETH, SOL, HYPE (issued by Sunrise) and the share tokens GOOGLx, NVDAx, SPYx and QQQx (xStocks). More stocks, silver, gold and pre-IPO tokens are shown as "Coming soon".
 
 **Live app (Solana devnet):** https://app.paytience.app
 
@@ -106,7 +106,7 @@ Then both sides of the trade lock **atomically** in one transaction, and the use
 - **Anchor program** with per-position PDAs, dual-signed atomic open, permissionless settle, governance-listed SPL assets, and emergency cancel. Covered by **51 LiteSVM tests**: every instruction × every outcome and guard.
 - **Real-market pricing engine:** a Deribit surface built by log-moneyness and total-variance interpolation, Black-76 vol inversion for US equities, and forwards from put-call parity.
 - **Risk controls:** caps per position, per expiry and in total, calculated from on-chain exposure plus recently signed quotes, with staleness guards on every price feed.
-- **24 assets listed on devnet.** The desk quotes all of them live.
+- **26 assets on devnet:** SOL and 25 listed tokens, all quoted live by the desk. The app opens the ones on its [launch list](#the-launch-list).
 - **Frontend:** Vite, React and TypeScript, with [Privy](https://privy.io) for login and wallets: Google, a phone number, or your own Solana wallet (Phantom, Solflare, Backpack). Positions are read directly from chain with the Anchor IDL.
 
 ## Status
@@ -114,15 +114,16 @@ Then both sides of the trade lock **atomically** in one transaction, and the use
 | | |
 | --- | --- |
 | SOL Sell High / Buy Low | **Live end to end on devnet:** quote → sign → co-sign → settle |
-| WBTC, WETH, tokenized stocks, pre-IPO tokens | Listed on chain and quoted live by the desk. Frontend trading is being rolled out. |
-| HYPE | Ready here. It appears under Crypto by itself once the desk quotes it (branch `hype` of MM-system-breezepocket) and governance has listed it on chain. |
+| WBTC, WETH | Listed on chain, quoted live by the desk and open in the app |
+| HYPE, GOOGLx, NVDAx, SPYx, QQQx | On the launch list, shown as "Not open yet". Each one opens by itself once a market maker quotes it and governance has listed it on chain. |
+| 19 more: other stocks, silver, gold, SKR and pre-IPO | Shown faded as "Coming soon". They can't be opened, not even with a direct link. |
 | Settlement price posting | Manual scripts today; an automated oracle job is next |
 
-**Honest caveats:** this is devnet with a test USDC mint. The Alpaca feed is indicative, not consolidated OPRA. Pre-IPO pricing comes from a synthetic chain.
+**Honest caveats:** this is devnet with a test USDC mint and test tokens. The real GOOGLx, NVDAx, SPYx and QQQx are made with Solana's newer token program (Token-2022), which our program can't hold yet. The Alpaca feed is indicative, not consolidated OPRA. Pre-IPO pricing comes from a synthetic chain.
 
 ## Roadmap
 
-1. Mainnet launch with SOL, then tokenized stocks and bridged BTC/ETH
+1. Mainnet launch with the eight assets of the launch list, then the ones that are "Coming soon"
 2. Automated settlement oracle (a Deribit delivery-price poster)
 3. Open RFQ, so multiple market makers compete on every quote
 4. Thesis Vaults: strategy vaults such as PAXG, TSLA and HYNIX that run automatically
@@ -222,13 +223,23 @@ Endpoints the app uses: `GET /health`, `GET /expiries`, `GET /board`, `POST /rfq
 
 | Path | What it shows |
 | --- | --- |
-| `/` | Earn: asset table with Sell High and Buy Low tabs |
+| `/` | Earn: the launch list and then, faded, what is coming soon, with Sell High and Buy Low tabs |
 | `/earn?asset=…&type=call\|put` | Strike picker, amount, upfront-yield preview and payoff summary |
-| `/vaults`, `/vault/:id` | Thesis Vaults (preview) |
+| `/vaults`, `/vault/:id` | Thesis Vaults (preview, nothing can be deposited) |
 | `/dashboard` | Income, chart and positions, with **Settle** once a price is posted. `?as=<pubkey>` views any wallet read-only. |
 | `/points`, `/leaderboard` | Points and leaderboard (preview) |
 
-Key files: `src/pages/EarnDetail.tsx` (quote and open flow), `src/lib/program.ts` (on-chain client), `src/lib/mm.ts` (backend and desk client), `src/idl/` (Anchor IDL), `src/components/AccessGate.tsx` (who may use the app).
+Key files: `src/data/markets.ts` (the launch list, names and icons), `src/pages/EarnDetail.tsx` (quote and open flow), `src/lib/program.ts` (on-chain client), `src/lib/mm.ts` (backend and desk client), `src/idl/` (Anchor IDL), `src/components/AccessGate.tsx` (who may use the app).
+
+### The launch list
+
+`src/data/markets.ts` has two lists. `LAUNCH` is what people can trade, in the order the pages show it. `SOON` is what they only see, faded, under "Coming soon". To open another asset, move it from one list to the other.
+
+- An asset on the launch list opens once the backend says that it is listed on chain and that a market maker trades it. Until then its row says "Not open yet".
+- An asset on neither list isn't shown, and a direct link to it leads to the list of all assets. This is how Ondo's tokens of the four launch shares are left out (GOOGLon, NVDAon, SPYon and QQQon): each share is there once, as the token of xStocks.
+- Orders that exist already stay on the Dashboard and can be settled, whatever their asset.
+- The lists only decide what this app offers. What can be traded at all is up to governance, which lists assets on chain, and to the market makers.
+- The mobile app has a launch list of its own, in its `src/data/assets.ts`, and shows nothing but that. Change both.
 
 ### Deploy
 
