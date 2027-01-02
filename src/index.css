@@ -1065,6 +1065,50 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .soon-panel p { max-width: 620px; color: var(--ink-2); }
 .soon-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 12px; }
 
+/* ---------- Send ---------- */
+.send { display: flex; flex-direction: column; align-items: stretch; gap: 16px; width: 100%; max-width: 560px; margin: 0 auto; padding: 28px 24px 32px; }
+.send-label { margin-bottom: -8px; font-weight: 500; }
+/* The coin has a row of its own: beside the amount, a long name would leave a phone no room for the number. */
+.send .chip { width: 100%; height: 52px; padding: 0 16px; font-size: 16px; }
+.send .chip svg { margin-left: auto; }
+.send .amount { min-height: 52px; margin: 0; }
+.send > .notice { margin: 0; }
+.send > .btn, .send > .link-u { align-self: center; }
+.send > .btn-primary { max-width: none; }
+.send > .link-u { font-size: 14px; }
+.send-address {
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--control);
+  font-family: var(--mono);
+  font-size: 14px;
+  outline: none;
+}
+.send-address::placeholder { font-family: var(--sans); font-size: 16px; color: var(--ink-off); }
+.send-address:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.send-say { font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.amount + .send-say, .send-address + .send-say { margin-top: -8px; }
+.send-say.is-no { color: var(--red); font-weight: 500; }
+.send-facts { margin: 0; }
+.send-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.send-facts > div:first-child { padding-top: 0; }
+.send-facts dt { flex: 1 1 120px; color: var(--ink-2); }
+.send-facts dt small { display: block; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.send-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.send-facts strong { font-weight: 700; }
+/* An address in groups of four, so that two of them can be compared. */
+.send-groups { display: flex; flex-wrap: wrap; gap: 0 8px; max-width: 232px; font-family: var(--mono); font-size: 14px; line-height: 22px; text-align: left; }
+.notice .send-groups { max-width: none; margin-top: 6px; }
+.send-sure { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.send-sure input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent-fill); }
+.send-buttons { display: flex; gap: 12px; margin-top: 4px; }
+.send-buttons .btn { height: auto; min-height: 52px; }
+/* A long amount goes on in a second line, so that the button stays in its card on small phones. */
+.send-buttons .btn-primary { flex: 1; width: auto; min-width: 0; max-width: none; padding-block: 8px; white-space: normal; }
+.send-empty { flex-direction: column; gap: 16px; }
+
 /* ---------- Dashboard ---------- */
 .dash-income {
   flex: 1;
@@ -1233,7 +1277,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   .amount-steps button { width: 36px; height: 28px; }
   .settle-btn { height: 36px; padding: 0 14px; }
   .dash-lookup input, .dash-lookup .btn { height: 44px; }
-  .filter-search, .search-field input, .dash-lookup input { font-size: 16px; }
+  .filter-search, .search-field input, .dash-lookup input, .send-address { font-size: 16px; }
   /* Small text links grow where a finger lands, not where the eye sees them. */
   .faucet-btn { margin: -6px 0 -8px; padding: 8px 0; }
   .footer-social a { margin: -9px; padding: 9px; }

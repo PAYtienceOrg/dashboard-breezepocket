@@ -117,6 +117,7 @@ Then both sides of the trade lock **atomically** in one transaction, and the use
 | WBTC, WETH, tokenized stocks, pre-IPO tokens | Listed on chain and quoted live by the desk. Frontend trading is being rolled out. |
 | HYPE | Ready here. It appears under Crypto by itself once the desk quotes it (branch `hype` of MM-system-breezepocket) and governance has listed it on chain. |
 | Settlement price posting | Manual scripts today; an automated oracle job is next |
+| Sending coins out of the wallet | SOL, USDC and every listed asset, from the account menu. The sender pays the network fee, in SOL. |
 
 **Honest caveats:** this is devnet with a test USDC mint. The Alpaca feed is indicative, not consolidated OPRA. Pre-IPO pricing comes from a synthetic chain.
 
@@ -165,6 +166,28 @@ Login goes through Privy (`src/components/WalletProvider.tsx`). The rest of the 
 - **Your own wallet:** Phantom, Solflare, Backpack or any wallet the browser detects, connected through Privy's login window.
 
 The Privy App ID is public and ships with the site; set `VITE_PRIVY_APP_ID` to use another app. The app **secret** is for servers only and must never be put in this repo or its `.env`. In the Privy dashboard, the app needs Google, SMS and Solana wallets turned on as login methods, and the site's addresses (`https://app.paytience.app`, `http://localhost:5173`) under allowed domains.
+
+### Sending coins
+
+**Send** in the account menu (`/send`) moves SOL, USDC or a listed asset from the wallet to any Solana address. `src/pages/Send.tsx` is what people see, `src/lib/send.ts` decides and does it. The mobile app has the same `send.ts`, so a change belongs in both.
+
+<table>
+<tr>
+<td align="center"><img src="docs/send/1-form.png" width="420" alt="Send in the account menu, and the form: a coin, an amount and a Solana address"><br>Fill in</td>
+<td align="center"><img src="docs/send/2-check.png" width="420" alt="The summary with all costs, and a warning for an address that has never been used"><br>Check</td>
+</tr>
+</table>
+
+The pictures show a test wallet, with mainnet's costs of 2 January 2027.
+
+- It talks to the Solana node only. Whoever has been in the app before can get at their money even while the backend is down.
+- It works with both token programs, and opens the receiver's account for a token if there is none.
+- What a token's own rules say is read from the chain each time: the part it keeps of every transfer (PreStocks), one token that stands for several shares (xStocks, Ondo, PreStocks), paused, frozen.
+- Before the summary the network tries the transfer out. What it would refuse is never offered.
+- The sender needs some SOL: 0.000015 SOL for the network, and about 0.0008 SOL if the receiver's account has to be opened. A deal needs none, because the market maker pays for it. So somebody who logged in with Google or a phone number usually has to add a little SOL before their first transfer.
+- After signing, it only says "arrived" or "not sent" once the chain has settled it. Until then it asks people not to send a second time.
+
+`npm test` holds it against the official token library and against real token accounts, read from mainnet (`test/mainnet-accounts.json`).
 
 ### Access with a code
 
@@ -226,6 +249,7 @@ Endpoints the app uses: `GET /health`, `GET /expiries`, `GET /board`, `POST /rfq
 | `/earn?asset=…&type=call\|put` | Strike picker, amount, upfront-yield preview and payoff summary |
 | `/vaults`, `/vault/:id` | Thesis Vaults (preview) |
 | `/dashboard` | Income, chart and positions, with **Settle** once a price is posted. `?as=<pubkey>` views any wallet read-only. |
+| `/send` | Send coins out of the wallet: fill in, check, done |
 | `/points`, `/leaderboard` | Points and leaderboard (preview) |
 
 Key files: `src/pages/EarnDetail.tsx` (quote and open flow), `src/lib/program.ts` (on-chain client), `src/lib/mm.ts` (backend and desk client), `src/idl/` (Anchor IDL), `src/components/AccessGate.tsx` (who may use the app).
