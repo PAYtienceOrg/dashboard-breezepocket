@@ -90,6 +90,7 @@ beforeEach(() => {
   hold(ME.publicKey, 'USDC', 1_500_250_000n)
   hold(ME.publicKey, 'NFLXon', 2_000_000_000n)
   hold(ME.publicKey, 'NVDAon', 1_234_567_891n)
+  hold(ME.publicKey, 'NVDAx', 300_000_000n)
   hold(ME.publicKey, 'ANTHROPIC', 3_000_000_000n)
   hold(ME.publicKey, 'PAXG', 5_000_000n)
 })
@@ -101,6 +102,7 @@ test('the rules of real tokens are read from their own accounts', () => {
   assert.deepEqual(rules('USDC'), { decimals: 6, multiplier: 1, cut: null, stopped: null, accountSize: 165 })
   assert.deepEqual(rules('NFLXon'), { decimals: 9, multiplier: 10, cut: null, stopped: null, accountSize: 179 })
   assert.equal(rules('NVDAon').multiplier, 1.0028331738274692)
+  assert.deepEqual(rules('NVDAx'), { decimals: 8, multiplier: 1.0028200945446666, cut: null, stopped: null, accountSize: 179 })
   assert.deepEqual(rules('ANTHROPIC'), { decimals: 9, multiplier: 10, cut: { basisPoints: 100n, most: 2n ** 64n - 1n }, stopped: null, accountSize: 191 })
   assert.deepEqual(rules('PAXG'), { decimals: 6, multiplier: 1, cut: { basisPoints: 0n, most: 0n }, stopped: null, accountSize: 187 })
 })
@@ -120,7 +122,7 @@ test('a change that starts later does not count yet', () => {
 test('the wallet lists SOL first and only what it has', async () => {
   const coins = await readCoins(chain, ME.publicKey, [...Object.keys(real).slice(1), 'gone'].map((s) => ({ mint: s === 'gone' ? FRIEND : mintOf(s), symbol: s })))
   assert.deepEqual(coins.map((c) => [c.symbol, prettyAmount(c.balance, c)]), [
-    ['SOL', '2'], ['USDC', '1,500.25'], ['NFLXon', '20'], ['NVDAon', '1.238065636'], ['ANTHROPIC', '30'], ['PAXG', '5'],
+    ['SOL', '2'], ['USDC', '1,500.25'], ['NFLXon', '20'], ['NVDAon', '1.238065636'], ['NVDAx', '3.00846028'], ['ANTHROPIC', '30'], ['PAXG', '5'],
   ])
 })
 
