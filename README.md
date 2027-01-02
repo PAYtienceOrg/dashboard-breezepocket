@@ -171,6 +171,13 @@ The Privy App ID is public and ships with the site; set `VITE_PRIVY_APP_ID` to u
 
 **Send** in the account menu (`/send`) moves SOL, USDC or a listed asset from the wallet to any Solana address. `src/pages/Send.tsx` is what people see, `src/lib/send.ts` decides and does it. The mobile app has the same `send.ts`, so a change belongs in both.
 
+<table>
+<tr>
+<td align="center"><img src="docs/send/1-form.png" width="420" alt="Send in the account menu, and the form: a coin, an amount and a Solana address"><br>Fill in</td>
+<td align="center"><img src="docs/send/2-check.png" width="420" alt="The summary with all costs, and a warning for an address that has never been used"><br>Check</td>
+</tr>
+</table>
+
 - It talks to the Solana node only, so people can get at their money even while the backend is down.
 - It works with both token programs, and opens the receiver's account for a token if there is none.
 - What a token's own rules say is read from the chain each time: the part it keeps of every transfer (PreStocks), one token that stands for several shares (Ondo, PreStocks), paused, frozen.
