@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAccess } from '../lib/access'
 import { explorerAddr } from '../lib/config'
 import { useWallet } from '../lib/wallet'
@@ -76,6 +77,7 @@ export default function WalletButton() {
       {open && (
         <div className="chip-menu connect-menu" role="menu" aria-label="Your account">
           {identity && <p className="connect-who" title={identity}>{identity}</p>}
+          <Link role="menuitem" to="/send" onClick={() => setOpen(false)}>Send</Link>
           <button type="button" role="menuitem" onClick={copy}>{copied ? 'Copied' : 'Copy address'}</button>
           <a role="menuitem" href={explorerAddr(addr)} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>View on Solana Explorer</a>
           {exportKey && (
