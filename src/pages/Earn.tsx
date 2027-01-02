@@ -5,16 +5,13 @@ import Panel from '../components/Panel'
 import Dropdown from '../components/Dropdown'
 import { FilterIcon, Chevron } from '../components/Icons'
 import { useDesk } from '../components/DeskProvider'
-import { CHAINS, iconFor, marketHref, marketOf, assetName, categoryOf, CATEGORIES, type Category, type ChainId, type Market } from '../data/markets'
-import { isBackend, priceSource, type Board, type Product } from '../lib/mm'
+import { CHAINS, LAUNCH, SOON, iconFor, marketHref, marketOf, assetName, categoryOf, stateOf, CATEGORIES, type AssetState, type Category, type ChainId, type Market } from '../data/markets'
+import { isBackend, type Board, type Product } from '../lib/mm'
 
 type Tab = 'call' | 'put'
 type GroupBy = 'category' | 'chain'
-/** live: tradable on chain · quote: the desk streams a live price but cannot trade it. */
-type State = 'live' | 'quote'
 /** maxApr/minApr are the desk's live range, null when it is not quoting this market. */
-type Row = Market & { state: State; underlying: string; venue: string; maxApr: number | null; minApr: number | null }
-const STATE_ORDER: Record<State, number> = { live: 0, quote: 1 }
+type Row = Market & { state: AssetState; maxApr: number | null; minApr: number | null }
 
 const TABS = [
   { id: 'put' as Tab, label: 'Start Accumulating Cheap Asset' },
@@ -46,11 +43,11 @@ export default function Earn() {
   const menuRef = useRef<HTMLDivElement>(null)
   const { client, health, status } = useDesk()
   const navigate = useNavigate()
-  // Boards keyed `${asset}:${product}`, for every asset the desk prices.
+  // Boards keyed `${asset}:${product}`, for every launch asset the desk prices.
   const [boards, setBoards] = useState<Record<string, Board>>({})
   const quoted = useMemo(() => new Map((health?.assets ?? []).map((a) => [a.asset, a])), [health])
   // A stable key so the board fetch reruns when the desk's asset list changes, not on every /health poll.
-  const quotedKey = [...quoted.keys()].join(',')
+  const quotedKey = LAUNCH.filter((a) => quoted.has(a)).join(',')
 
   useEffect(() => {
     if (!menu) return
@@ -59,7 +56,7 @@ export default function Earn() {
     return () => document.removeEventListener('pointerdown', close)
   }, [menu])
 
-  // Live yields for every asset the desk prices, both products, refreshed every 60s.
+  // Live yields for those assets, both products, refreshed every 60s.
   // The desk serves these from cached surfaces, so the fan-out costs it no upstream calls.
   useEffect(() => {
     if (!client || !quotedKey) return
@@ -78,34 +75,27 @@ export default function Earn() {
     return () => { cancelled = true; clearInterval(id) }
   }, [client, quotedKey])
 
-  // One row per asset the backend reports, in its order; there is no list of assets in this app.
+  // The launch list and then the rest, once the backend has said what can be opened.
   const rows = useMemo<Row[]>(() => {
-    let src: Row[] = [...quoted.values()].map((desk) => {
-      const range = aprRange(boards[`${desk.asset}:${PRODUCT[tab]}`] ?? null)
-      return {
-        ...marketOf(desk.asset, tab),
-        state: desk.tradable ? 'live' : 'quote',
-        underlying: desk.underlying,
-        venue: desk.venue,
-        maxApr: range?.max ?? null,
-        minApr: range?.min ?? null,
-      }
+    if (!quoted.size) return []
+    let src: Row[] = [...LAUNCH, ...SOON].map((asset) => {
+      const range = aprRange(boards[`${asset}:${PRODUCT[tab]}`] ?? null)
+      return { ...marketOf(asset, tab), state: stateOf(asset, quoted.get(asset)), maxApr: range?.max ?? null, minApr: range?.min ?? null }
     })
     if (chain !== 'all') src = src.filter((m) => String(m.chainId) === chain)
-    if (cats.length) src = src.filter((m) => cats.includes(categoryOf(m.asset, m.venue)))
+    if (cats.length) src = src.filter((m) => cats.includes(categoryOf(m.asset)))
     const q = query.trim().toLowerCase()
-    if (q) src = src.filter((m) => m.asset.toLowerCase().includes(q) || assetName(m.asset, m.underlying).toLowerCase().includes(q))
-    // Markets with a live price come first; Array.sort is stable, so each group keeps its order.
-    return [...src].sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state])
+    if (q) src = src.filter((m) => m.asset.toLowerCase().includes(q) || assetName(m.asset).toLowerCase().includes(q))
+    return src
   }, [tab, chain, cats, query, boards, quoted])
 
-  // Each group keeps the order above.
+  // Each group keeps the order above. What is coming soon is one group of its own, at the end.
   const groups = useMemo<{ key: string; label: string; icon?: string; rows: Row[] }[]>(() => {
-    if (groupBy === 'category')
-      return CATEGORIES.map((c) => ({ key: c.id, label: c.label, rows: rows.filter((m) => categoryOf(m.asset, m.venue) === c.id) })).filter((g) => g.rows.length)
-    return (Object.keys(CHAINS).map(Number) as ChainId[])
-      .map((id) => ({ key: String(id), label: CHAINS[id].name, icon: CHAINS[id].icon, rows: rows.filter((m) => m.chainId === id) }))
-      .filter((g) => g.rows.length)
+    const launch = rows.filter((m) => m.state !== 'soon')
+    const first = groupBy === 'category'
+      ? CATEGORIES.map((c) => ({ key: c.id, label: c.label, rows: launch.filter((m) => categoryOf(m.asset) === c.id) }))
+      : (Object.keys(CHAINS).map(Number) as ChainId[]).map((id) => ({ key: String(id), label: CHAINS[id].name, icon: CHAINS[id].icon, rows: launch.filter((m) => m.chainId === id) }))
+    return [...first, { key: 'soon', label: 'Coming soon', rows: rows.filter((m) => m.state === 'soon') }].filter((g) => g.rows.length)
   }, [rows, groupBy])
 
   const toggleCat = (id: Category) => setCats((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
@@ -204,33 +194,35 @@ export default function Earn() {
               const btnIcon = tab === 'call' ? iconFor(m.asset) : iconFor(m.collateral)
               // Only the desk's live quotes: a dash while it is not quoting this market.
               const apr = (v: number | null) => (v !== null && Number.isFinite(v) ? `${v.toFixed(2)}%` : '—')
-              // The whole row opens the market; the links inside keep it reachable by keyboard.
+              const id = (
+                <>
+                  <img src={iconFor(m.asset)} alt={`The icon for ${m.asset}`} />
+                  <div className="asset-id">
+                    <span className="asset-tick">
+                      <b>{m.asset}</b>
+                      {m.state === 'waiting' && <span className="tag-quote">NOT OPEN YET</span>}
+                      {m.state === 'soon' && <span className="tag-soon">COMING SOON</span>}
+                    </span>
+                    <small>{assetName(m.asset)}</small>
+                  </div>
+                </>
+              )
+              // An open row opens its market wherever it is clicked; the links inside keep it reachable by keyboard.
+              const open = m.state === 'open'
               return (
                 <ul
-                  className="tbl-row is-live"
+                  className={`tbl-row ${open ? 'is-live' : m.state === 'soon' ? 'is-soon' : ''}`}
                   key={`${m.asset}-${m.collateral}-${m.type}`}
-                  onClick={(e) => { if (!(e.target as HTMLElement).closest('a')) navigate(marketHref(m)) }}
+                  onClick={open ? (e) => { if (!(e.target as HTMLElement).closest('a')) navigate(marketHref(m)) } : undefined}
                 >
                   <li className="tbl-c sticky">
-                    <Link className="asset" to={marketHref(m)} aria-label={label}>
-                      <img src={iconFor(m.asset)} alt={`The icon for ${m.asset}`} />
-                      <div className="asset-id">
-                        <span className="asset-tick">
-                          <b>{m.asset}</b>
-                          {m.state === 'quote' && (
-                            <span className="tag-quote" title={`Live quote from ${priceSource(m.venue, m.underlying)}. Quote only: not listed on the devnet program yet.`}>QUOTE</span>
-                          )}
-                          {m.venue === 'prestocks' && <span className="tag-rwa" title="Tokenized pre-IPO shares issued by PreStocks">PRE-IPO</span>}
-                        </span>
-                        <small>{assetName(m.asset, m.underlying)}</small>
-                      </div>
-                    </Link>
+                    {open ? <Link className="asset" to={marketHref(m)} aria-label={label}>{id}</Link> : <div className="asset">{id}</div>}
                   </li>
                   <li className="tbl-c"><div className="chain"><img src={chain.icon} alt={`The icon for ${chain.name}`} /><span>{chain.name}</span></div></li>
                   <li className="tbl-c end"><span className="apr">{apr(m.maxApr)}</span></li>
                   <li className="tbl-c end"><span className="apr">{apr(m.minApr)}</span></li>
                   <li className="tbl-c end">
-                    <Link className="btn-earn" to={marketHref(m)}><span className="ic"><img src={btnIcon} alt="" /></span>{label}</Link>
+                    {open && <Link className="btn-earn" to={marketHref(m)}><span className="ic"><img src={btnIcon} alt="" /></span>{label}</Link>}
                   </li>
                 </ul>
               )

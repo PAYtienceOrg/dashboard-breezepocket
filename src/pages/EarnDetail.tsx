@@ -10,9 +10,9 @@ import { useDesk } from '../components/DeskProvider'
 import { useWallet } from '../lib/wallet'
 import { useConnection } from '../lib/connection'
 import { useBalances } from '../hooks/useBalances'
-import { CHAINS, SOLANA, iconFor, assetName, marketOf, marketHref, fmtPrice, fmtNum, type OptionType } from '../data/markets'
+import { CHAINS, LAUNCH, SOLANA, iconFor, assetName, marketOf, marketHref, stateOf, fmtPrice, fmtNum, type OptionType } from '../data/markets'
 import {
-  collateralOf, priceSource, productForType, productLabel, randomNonce,
+  collateralOf, productForType, productLabel, randomNonce,
   type Board, type BoardCell, type DeskExpiry, type FaucetInfo, type Product, type Quote,
 } from '../lib/mm'
 import { buildOpenPositionTx, openedPositionPda, usdcToBase, priceToBase, baseToUsdc, fromUnits } from '../lib/program'
@@ -64,22 +64,13 @@ export default function EarnDetail() {
   const asset = params.get('asset') || 'SOL'
   const type = (params.get('type') === 'put' ? 'put' : 'call') as OptionType
   const expiryParam = Number(params.get('expiry')) || null
+  const desk = useDesk().health?.assets?.find((a) => a.asset === asset)
   if (asset === 'SOL') return <LiveMarket asset="SOL" mint={null} decimals={9} type={type} expiryParam={expiryParam} />
-  return <AssetMarket asset={asset} type={type} expiryParam={expiryParam} />
-}
-
-/**
- * Any other asset trades once governance has listed its SPL mint on chain (the desk
- * reports it as tradable with a mint); a priced but unlisted one is quote-only, and
- * QuoteOnlyMarket falls back to ComingSoon when the desk does not price it at all.
- */
-function AssetMarket({ asset, type, expiryParam }: { asset: string; type: OptionType; expiryParam: number | null }) {
-  const { health } = useDesk()
-  const desk = health?.assets?.find((a) => a.asset === asset) ?? null
-  if (desk?.tradable && desk.mint) {
+  // Any other asset of the launch list trades once governance has listed its SPL mint on chain: the desk then reports that mint.
+  if (desk?.mint && stateOf(asset, desk) === 'open') {
     return <LiveMarket key={asset} asset={asset} mint={desk.mint} decimals={desk.decimals ?? 9} type={type} expiryParam={expiryParam} />
   }
-  return <QuoteOnlyMarket asset={asset} type={type} expiryParam={expiryParam} />
+  return <NotOpen asset={asset} type={type} />
 }
 
 /** A default sell size, rounded to two significant figures. */
@@ -102,9 +93,9 @@ function SpotPrice({ asset, spot }: { asset: string; spot: number | null }) {
 function HeaderChips({ asset, type }: { asset: string; type: OptionType }) {
   const navigate = useNavigate()
   const { health } = useDesk()
-  // Every asset the backend reports, plus the one on screen until it has answered (or if it does not price it).
-  const quoted = health?.assets?.map((a) => a.asset) ?? []
-  const assets = quoted.includes(asset) ? quoted : [asset, ...quoted]
+  // What can be opened now, plus the one on screen.
+  const open = LAUNCH.filter((a) => a === asset || stateOf(a, health?.assets?.find((d) => d.asset === a)) === 'open')
+  const assets = open.includes(asset) ? open : [asset, ...open]
   return (
     <div className="ed-head-group">
       <Dropdown
@@ -117,8 +108,16 @@ function HeaderChips({ asset, type }: { asset: string; type: OptionType }) {
   )
 }
 
-function ComingSoon({ asset, type }: { asset: string; type: OptionType }) {
+/** The page of an asset no order can be opened in now: it is not on the launch list, or no market maker trades it. */
+function NotOpen({ asset, type }: { asset: string; type: OptionType }) {
   const tabs = useStrategyTabs(asset, type)
+  const { health, status } = useDesk()
+  const name = assetName(asset)
+  const [title, text] =
+    stateOf(asset) === 'soon' ? [`${name} is coming soon`, `You can't open an order in ${asset} yet.`]
+    : health?.assets?.length ? [`${name} is not open yet`, `No market maker trades ${asset} at the moment. It opens here as soon as one does.`]
+    : status === 'connecting' ? ['Loading…', `Getting live prices for ${asset}.`]
+    : ['No live prices right now', 'Market makers are offline. Try again in a moment.']
   return (
     <section className="page">
       <PageTitle>Get paid while you wait</PageTitle>
@@ -129,13 +128,10 @@ function ComingSoon({ asset, type }: { asset: string; type: OptionType }) {
         <div className="ed-body">
           <div className="soon-panel">
             <img src={iconFor(asset)} alt="" />
-            <h2>{assetName(asset)} is not live on devnet yet</h2>
-            <p>
-              The market maker does not price {asset} yet, so there is no {type === 'call' ? 'Sell High' : 'Buy Low'} market for it. Once it
-              is priced and listed on chain it uses the same market maker, expiries and settlement flow as every other asset.
-            </p>
+            <h2>{title}</h2>
+            <p>{text}</p>
             <div className="soon-links">
-              <Link className="btn-earn" to="/"><span className="ic"><BackIcon /></span>Return back to dashboard</Link>
+              <Link className="btn-earn" to="/"><span className="ic"><BackIcon /></span>Back to all assets</Link>
             </div>
           </div>
         </div>
@@ -476,177 +472,6 @@ function LiveMarket({ asset, mint, decimals, type, expiryParam }: { asset: strin
                   : 'Earn upfront premium now'}
               </button>
             )}
-          </div>
-        </div>
-      </Panel>
-    </section>
-  )
-}
-
-/* ---------------------------------------------------------------------------------------- */
-
-/**
- * A market the desk prices but governance has not listed on chain yet. Same strike
- * ladder and payoff preview as a live market, but read-only: there is no RFQ and no
- * transaction, because the desk declines to trade an unlisted asset.
- */
-function QuoteOnlyMarket({ asset, type, expiryParam }: { asset: string; type: OptionType; expiryParam: number | null }) {
-  const navigate = useNavigate()
-  const tabs = useStrategyTabs(asset, type)
-  const product = productForType(type)
-  const { client, health, status } = useDesk()
-  const desk = health?.assets?.find((a) => a.asset === asset) ?? null
-  const quoted = desk !== null
-
-  const [expiries, setExpiries] = useState<DeskExpiry[]>([])
-  const [board, setBoard] = useState<Board | null>(null)
-  const [loadErr, setLoadErr] = useState<string | null>(null)
-  const [strike, setStrike] = useState<number | null>(null)
-  const [now, setNow] = useState(Date.now())
-
-  useEffect(() => {
-    if (!client || !quoted) return
-    let cancelled = false
-    const load = async () => {
-      try {
-        const [ex, bd] = await Promise.all([client.expiries(asset), client.board({ asset, product, maxDays: 90 })])
-        if (cancelled) return
-        setExpiries(ex)
-        setBoard(bd)
-        setLoadErr(null)
-      } catch (e) {
-        if (!cancelled) setLoadErr(e instanceof Error ? e.message : String(e))
-      }
-    }
-    load()
-    const id = setInterval(load, 30_000)
-    return () => { cancelled = true; clearInterval(id) }
-  }, [client, quoted, asset, product])
-
-  const expiryTs = expiryParam && expiries.some((e) => e.expiry_ts === expiryParam) ? expiryParam : expiries[0]?.expiry_ts ?? null
-  useEffect(() => { setStrike(null) }, [product, expiryTs, asset])
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(id)
-  }, [])
-
-  const cells: BoardCell[] = useMemo(() => {
-    const row = board?.expiries.find((r) => r.expiry_ts === expiryTs)
-    // Nearest to spot first. Sorting by APR gives the same order on clean data but
-    // scrambles the prices when a wing quote is noisy.
-    const idx = board?.index_price ?? 0
-    return row ? [...row.quotes].sort((a, b) => Math.abs(a.fixed_price - idx) - Math.abs(b.fixed_price - idx)) : []
-  }, [board, expiryTs])
-
-  // Once the desk has answered, an asset it does not price is simply not live yet.
-  if (status !== 'connecting' && !quoted) return <ComingSoon asset={asset} type={type} />
-
-  const cell = cells.find((c) => c.fixed_price === strike) ?? null
-  const under = desk?.underlying ?? asset
-  const source = priceSource(desk?.venue ?? '', under)
-  const spot = desk?.spot ?? board?.index_price ?? null
-  const collateral = type === 'call' ? asset : 'USDC'
-  // The board prices a fixed size: 1 unit of the asset (9 decimals) for calls, 100 USDC for puts.
-  const size = board ? (product === 'sell_sol' ? Number(board.amount) / 1e9 : Number(board.amount) / 1e6) : product === 'sell_sol' ? 1 : 100
-  // Paid in USDC (6 decimals) for both strategies.
-  const premium = cell ? Number(cell.yield_amount) / 1e6 : null
-  const label = expiryTs ? expiryShort(expiryTs) : '…'
-
-  return (
-    <section className="page">
-      <PageTitle>Get paid while you wait</PageTitle>
-      <Panel label="Strategy" tabs={tabs}>
-        <div className="ed-head">
-          <HeaderChips asset={asset} type={type} />
-          <SpotPrice asset={asset} spot={spot} />
-          <div className="ed-head-group">
-            <span className="tag-quote" title="Live indicative quote; not listed on the devnet program yet">QUOTE</span>
-          </div>
-        </div>
-
-        <div className="ed-body">
-          {status === 'offline' && <div className="notice warn">Market makers unreachable, so there are no live quotes right now.</div>}
-          {loadErr && status === 'online' && <div className="notice warn">Market maker error: {loadErr}</div>}
-          <div className="notice">
-            <b>Quote only.</b> Live prices from {source}
-            {desk?.atm_vol ? (desk.synthetic ? `, flat synthetic vol ${(desk.atm_vol * 100).toFixed(0)}%` : `, ~30-day implied vol ${(desk.atm_vol * 100).toFixed(1)}%`) : ''}. {asset} is not listed on the devnet program yet, so a position
-            cannot be opened.
-          </div>
-
-          <div className="ed-prompt">
-            <span>
-              Prices at which you could {type === 'call' ? 'sell' : 'buy'} {asset} on{' '}
-              {expiryTs ? (
-                <span className="ed-pick">
-                  <Dropdown
-                    label="Date"
-                    value={String(expiryTs)}
-                    options={expiries.map((e) => ({ id: String(e.expiry_ts), label: expiryLong(e.expiry_ts) }))}
-                    onChange={(id) => navigate(marketHref(marketOf(asset, type), id))}
-                  />
-                </span>
-              ) : '…'}
-              {expiryTs && <> <span className="nowrap">(in {Math.max(1, Math.ceil((expiryTs * 1000 - now) / 86_400_000))} days)</span></>}
-            </span>
-          </div>
-
-          <ul className="strikes">
-            {cells.map((c) => (
-              <li key={c.fixed_price} className={`strike ${strike === c.fixed_price ? 'is-selected' : ''}`} data-tone={tone(c.apr_pct)}>
-                <button type="button" className="strike-btn" aria-pressed={strike === c.fixed_price} onClick={() => setStrike(c.fixed_price)} title={c.instrument ?? sourceLabel(c.price_source)}>
-                  <strong>{fmtPrice(c.fixed_price)}</strong>
-                  <span className="strike-apr">APR {c.apr_pct.toFixed(2)}%</span>
-                </button>
-              </li>
-            ))}
-            {!cells.length && status !== 'offline' && <li className="strikes-empty">Loading live strikes…</li>}
-          </ul>
-
-          <div className="payoff">
-            <div className="payoff-bar"><span>Now</span></div>
-            <div className="payoff-now">
-              <div className="payoff-apr">
-                <span><span className="big">{cell ? `${cell.apr_pct.toFixed(2)}%` : '--'}</span> APR</span>
-                <span>
-                  {premium !== null
-                    ? `${fmtNum(premium)} USDC upfront on ${fmtNum(size, 0)} ${collateral} · indicative`
-                    : 'Select a price to see the premium'}
-                </span>
-                {cell && <small className="quote-meta">{cell.instrument ?? sourceLabel(cell.price_source)} · implied vol {(cell.implied_vol * 100).toFixed(1)}%{board ? ` · protocol fee ${cell.fee_pct ?? board.fee_pct}%` : ''}</small>}
-              </div>
-            </div>
-            <div className="payoff-bar"><span>On {label}</span></div>
-            <div className="payoff-out">
-              {product === 'sell_sol' ? (
-                <>
-                  <div>
-                    <small>If {under} <b>BELOW</b> {strike ? fmtPrice(strike) : '--'}</small>
-                    <strong><img src={iconFor(asset)} alt="" />Get {fmtNum(size, 0)} {asset} back</strong>
-                  </div>
-                  <div>
-                    <small>If {under} <b>ABOVE</b> {strike ? fmtPrice(strike) : '--'}</small>
-                    <strong><img src={iconFor('USDC')} alt="" />Receive {strike ? fmtNum(size * strike) : '--'} USDC</strong>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <small>If {under} <b>ABOVE</b> {strike ? fmtPrice(strike) : '--'}</small>
-                    <strong><img src={iconFor('USDC')} alt="" />Get {fmtNum(size)} USDC back</strong>
-                  </div>
-                  <div>
-                    <small>If {under} <b>BELOW</b> {strike ? fmtPrice(strike) : '--'}</small>
-                    <strong><img src={iconFor(asset)} alt="" />Receive {strike ? fmtNum(size / strike, 4) : '--'} {asset}</strong>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="ed-cta">
-            <button type="button" className="btn btn-primary" disabled title={`${asset} is not listed on the devnet program yet`}>
-              Quote only · not tradable on devnet
-            </button>
           </div>
         </div>
       </Panel>

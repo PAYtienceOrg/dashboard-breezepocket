@@ -590,8 +590,11 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .tbl-row:last-child .tbl-c { border-bottom: 0; }
 .tbl-row:hover .tbl-c { background: var(--surface-2); }
 .tbl-row.is-live .tbl-c { cursor: pointer; }
-.tbl-row.is-soon .tbl-c { color: var(--ink-3); }
-.tbl-row.is-soon .asset img, .tbl-row.is-soon .btn-earn img { filter: grayscale(0.6); opacity: 0.8; }
+/* Coming soon: the whole row is washed out, and only its note keeps full strength. */
+.tbl-row.is-soon .tbl-c, .tbl-row.is-soon .asset-id small, .tbl-row.is-soon .chain, .tbl-row.is-soon .apr { color: var(--ink-off); }
+.tbl-row.is-soon .asset b, .tbl-row.is-soon .apr { font-weight: 500; }
+.tbl-row.is-soon .asset img, .tbl-row.is-soon .chain img { filter: grayscale(1); opacity: 0.4; }
+.tbl-row.is-soon:hover .tbl-c { background: var(--surface); }
 /* A table with many columns (the positions list): tighter cells, so fewer of them scroll out of view. */
 .tbl-dense .tbl-h, .tbl-dense .tbl-c { padding: 0 10px; }
 .tbl-dense .tbl-c { font-size: 14px; }
@@ -688,8 +691,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .chain { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
 .chain img { width: 20px; height: 20px; border-radius: 50%; }
 .apr { color: var(--green); font-weight: 700; font-size: 16px; }
-.apr-soon { color: var(--ink-off); font-weight: 400; }
-.tag-rwa, .tag-soon, .tag-quote {
+.tag-soon, .tag-quote {
   padding: 0 7px;
   border-radius: var(--r-pill);
   font-size: 10px;
@@ -697,9 +699,8 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   font-weight: 700;
   letter-spacing: 0.06em;
 }
-.tag-rwa { background: var(--accent-soft); color: var(--accent); }
 .tag-soon { background: var(--surface-3); color: var(--ink-3); }
-/* A live price the desk streams but cannot trade: outlined, so it never reads as tradable. */
+/* On the launch list, but no market maker trades it yet: outlined, so it never reads as open. */
 .tag-quote { line-height: 16px; border: 1px solid var(--line-strong); color: var(--ink-2); }
 .lb-addr { font-family: var(--mono); font-size: 14px; }
 .lb-rank { font-weight: 700; }
@@ -741,7 +742,6 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .btn-earn .ic { display: flex; align-items: center; }
 .btn-earn img { width: 28px; height: 28px; border-radius: 50%; }
 .btn-earn .back-icon { width: 20px; height: 20px; margin: 0 2px 0 6px; }
-.btn-earn.is-soon, .btn-earn.is-soon:hover { border-color: var(--line-strong); background: transparent; box-shadow: none; color: var(--ink-3); cursor: default; }
 .tbl-earn .btn-earn { width: 100%; }
 /* The Earn table always fits its panel. Columns are set here, the same for both tabs: the
    asset and chain share what the fixed APR and action columns leave. Narrower screens
@@ -776,6 +776,8 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   .tbl-earn .tbl-c:nth-child(4), .tbl-earn > .tbl-h:nth-child(4) { padding-right: 12px; }
   .tbl-earn .asset { gap: 10px; }
   .tbl-earn .asset img { width: 32px; height: 32px; }
+  /* Below its tag, a name has the whole line too. */
+  .tbl-earn .asset-id small { flex: 0 0 100%; }
   .tbl-earn .apr { font-size: 14px; }
 }
 /* The narrowest phones: everything a little smaller, so the ticker still has its line. */
@@ -1265,18 +1267,12 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   pointer-events: none;
 }
 .vbanner-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 12px; color: #999; }
-.vbanner-live { display: flex; align-items: center; gap: 10px; }
-.vbanner-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
-.vbanner-live b { color: #f6f6f6; font-weight: 500; margin-right: 6px; }
 .vbanner-chip { padding: 4px 10px; border-radius: 999px; border: 0.5px solid #3a3a3a; background: #1f1f1f; color: #dadada; }
 .vbanner-chip span { color: #999; }
 .vbanner-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-top: 28px; flex-wrap: wrap; }
-.vbanner-kicker { font-size: 12px; letter-spacing: 0.06em; color: #999; text-transform: uppercase; }
 .vbanner h2 { display: flex; align-items: center; gap: 14px; margin: 12px 0 14px; font-size: 56px; line-height: 60px; font-weight: 700; letter-spacing: -0.02em; }
 .vbanner h2 img { width: 56px; height: 56px; border-radius: 50%; }
 .vbanner-lead { max-width: 520px; font-size: 14.5px; line-height: 20px; color: #bdbdbd; }
-.vbanner-cta { display: inline-flex; align-items: center; gap: 10px; margin-top: 22px; font-size: 14.5px; font-weight: 600; color: #f6f6f6; }
-.vbanner-cta:hover { text-decoration: underline; text-underline-offset: 4px; }
 .vbanner-apr { text-align: right; }
 .vbanner-apr strong {
   display: block;
@@ -1291,7 +1287,6 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 }
 .vbanner-apr strong sup { font-size: 20px; vertical-align: top; color: #8b97ff; }
 .vbanner-apr span { display: block; margin-top: 6px; font-size: 14.5px; color: #999; }
-.vbanner-note { margin-top: 20px; text-align: right; font-size: 10px; color: #6b6b6b; }
 .vsection h1 { font-size: 24px; line-height: 36px; font-weight: 700; margin-bottom: 8px; }
 .vsection p { font-size: 14.5px; line-height: 20px; color: rgba(246, 246, 246, 0.7); max-width: 980px; }
 .vgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -1453,7 +1448,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   .vbanner-body > div { min-width: 0; }
   .vbanner h2 { flex-wrap: wrap; gap: 4px 10px; font-size: 36px; line-height: 40px; }
   .vbanner h2 img { width: 36px; height: 36px; }
-  .vbanner-apr, .vbanner-note { text-align: left; }
+  .vbanner-apr { text-align: left; }
   .vbanner-apr strong { font-size: 48px; line-height: 48px; }
   .vd-head h1 { gap: 12px; font-size: 30px; line-height: 34px; }
   .vd-head h1 img { width: 40px; height: 40px; }
