@@ -182,7 +182,7 @@ The pictures show a test wallet, with mainnet's costs of 2 January 2027.
 
 - It talks to the Solana node only. Whoever has been in the app before can get at their money even while the backend is down.
 - It works with both token programs, and opens the receiver's account for a token if there is none.
-- What a token's own rules say is read from the chain each time: the part it keeps of every transfer (PreStocks), one token that stands for several shares (Ondo, PreStocks), paused, frozen.
+- What a token's own rules say is read from the chain each time: the part it keeps of every transfer (PreStocks), one token that stands for several shares (xStocks, Ondo, PreStocks), paused, frozen.
 - Before the summary the network tries the transfer out. What it would refuse is never offered.
 - The sender needs some SOL: 0.000015 SOL for the network, and about 0.0008 SOL if the receiver's account has to be opened. A deal needs none, because the market maker pays for it. So somebody who logged in with Google or a phone number usually has to add a little SOL before their first transfer.
 - After signing, it only says "arrived" or "not sent" once the chain has settled it. Until then it asks people not to send a second time.
