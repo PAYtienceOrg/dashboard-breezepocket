@@ -178,7 +178,9 @@ The Privy App ID is public and ships with the site; set `VITE_PRIVY_APP_ID` to u
 </tr>
 </table>
 
-- It talks to the Solana node only, so people can get at their money even while the backend is down.
+The pictures show a test wallet, with mainnet's costs of 2 January 2027.
+
+- It talks to the Solana node only. Whoever has been in the app before can get at their money even while the backend is down.
 - It works with both token programs, and opens the receiver's account for a token if there is none.
 - What a token's own rules say is read from the chain each time: the part it keeps of every transfer (PreStocks), one token that stands for several shares (Ondo, PreStocks), paused, frozen.
 - Before the summary the network tries the transfer out. What it would refuse is never offered.
