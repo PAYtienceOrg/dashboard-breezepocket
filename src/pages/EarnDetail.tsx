@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { PublicKey, Transaction } from '@solana/web3.js'
 import { Buffer } from 'buffer'
 import PageTitle from '../components/PageTitle'
@@ -65,6 +65,8 @@ export default function EarnDetail() {
   const type = (params.get('type') === 'put' ? 'put' : 'call') as OptionType
   const expiryParam = Number(params.get('expiry')) || null
   const desk = useDesk().health?.assets?.find((a) => a.asset === asset)
+  // An asset this app doesn't offer has no page: show the ones it does, as for any unknown address.
+  if (stateOf(asset) === 'none') return <Navigate to="/" replace />
   if (asset === 'SOL') return <LiveMarket asset="SOL" mint={null} decimals={9} type={type} expiryParam={expiryParam} />
   // Any other asset of the launch list trades once governance has listed its SPL mint on chain: the desk then reports that mint.
   if (desk?.mint && stateOf(asset, desk) === 'open') {
@@ -108,7 +110,7 @@ function HeaderChips({ asset, type }: { asset: string; type: OptionType }) {
   )
 }
 
-/** The page of an asset no order can be opened in now: it is not on the launch list, or no market maker trades it. */
+/** The page of an asset no order can be opened in now: it is coming soon, or no market maker trades it. */
 function NotOpen({ asset, type }: { asset: string; type: OptionType }) {
   const tabs = useStrategyTabs(asset, type)
   const { health, status } = useDesk()

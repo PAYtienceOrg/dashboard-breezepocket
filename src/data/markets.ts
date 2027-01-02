@@ -7,22 +7,23 @@ export const CHAINS: Record<ChainId, { name: string; icon: string }> = {
   101: { name: 'Solana', icon: '/icons/solana.svg' },
 }
 
-/** What people can trade at launch, in the order the pages show it. Every other asset is "Coming soon". */
+/** What people can trade at launch, in the order the pages show it. */
 export const LAUNCH = ['WBTC', 'WETH', 'SOL', 'HYPE', 'GOOGLx', 'NVDAx', 'SPYx', 'QQQx']
 /** Shown faded under the launch list, whether or not a market maker quotes them. To launch one, move it up. */
 export const SOON = [
-  'TSLAon', 'NVDAon', 'AAPLon', 'MSFTon', 'AMZNon', 'GOOGLon', 'METAon', 'NFLXon', 'COINon', 'MSTRon',
-  'SPYon', 'QQQon', 'XAGon', 'PAXG', 'SKR',
+  'TSLAon', 'AAPLon', 'MSFTon', 'AMZNon', 'METAon', 'NFLXon', 'COINon', 'MSTRon', 'XAGon', 'PAXG', 'SKR',
   'ANTHROPIC', 'OPENAI', 'SPACEX', 'ANDURIL', 'NEURALINK', 'FIGUREAI', 'KALSHI', 'POLYMARKET',
 ]
 /**
  * open: orders can be opened now · waiting: on the launch list, but no market maker trades it yet ·
- * soon: not on the launch list. This only decides what can be opened: orders that exist already
- * are shown and settled on the Dashboard, whatever their asset.
+ * soon: only announced · none: on neither list, so not shown at all. This only decides what can be
+ * opened: orders that exist already are shown and settled on the Dashboard, whatever their asset.
  */
-export type AssetState = 'open' | 'waiting' | 'soon'
+export type AssetState = 'open' | 'waiting' | 'soon' | 'none'
 export const stateOf = (asset: string, desk?: { tradable: boolean; mint?: string | null } | null): AssetState =>
-  !LAUNCH.includes(asset) ? 'soon' : desk?.tradable && (asset === 'SOL' || desk.mint) ? 'open' : 'waiting'
+  LAUNCH.includes(asset)
+    ? desk?.tradable && (asset === 'SOL' || desk.mint) ? 'open' : 'waiting'
+    : SOON.includes(asset) ? 'soon' : 'none'
 
 /** PreStocks tokens (prestocks.com) with a logo on its site. */
 const PRESTOCKS = new Set(['ANTHROPIC', 'OPENAI', 'SPACEX', 'ANDURIL', 'NEURALINK', 'FIGUREAI', 'KALSHI', 'POLYMARKET'])
@@ -31,7 +32,8 @@ const PNG_ICONS = new Set(['PAXG', 'SKR'])
 
 /**
  * Artwork is optional: an asset without a file here falls back to `letterIcon`. A share has one
- * icon, whoever issues its token: NVDAx (xStocks) shows the one of NVDAon (Ondo).
+ * icon, whoever issues its token: NVDAx (xStocks) shows nvdaon.svg, and so does an old order in
+ * NVDAon (Ondo) on the Dashboard.
  */
 export const iconFor = (symbol: string) =>
   PNG_ICONS.has(symbol)
@@ -55,7 +57,7 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'etf', label: 'ETF' },
   { id: 'prestocks', label: 'Pre-stocks' },
 ]
-const ETFS = new Set(['SPYx', 'QQQx', 'SPYon', 'QQQon', 'XAGon'])
+const ETFS = new Set(['SPYx', 'QQQx', 'XAGon'])
 /** Tokens of US shares end in a small "x" (xStocks) or "on" (Ondo). XAGon tracks a silver ETF. */
 export const categoryOf = (asset: string): Category =>
   PRESTOCKS.has(asset) ? 'prestocks' : ETFS.has(asset) ? 'etf' : /(x|on)$/.test(asset) ? 'stocks' : 'crypto'
@@ -77,14 +79,10 @@ const ASSET_NAMES: Record<string, string> = {
   PAXG: 'Tokenized Gold',
   XAGon: 'Tokenized Silver',
   TSLAon: 'Tesla',
-  NVDAon: 'NVIDIA',
   HYNIXon: 'SK Hynix',
-  SPYon: 'S&P 500 ETF',
-  QQQon: 'Nasdaq-100 ETF',
   AAPLon: 'Apple',
   MSFTon: 'Microsoft',
   AMZNon: 'Amazon',
-  GOOGLon: 'Alphabet',
   METAon: 'Meta Platforms',
   NFLXon: 'Netflix',
   COINon: 'Coinbase',

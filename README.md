@@ -116,7 +116,7 @@ Then both sides of the trade lock **atomically** in one transaction, and the use
 | SOL Sell High / Buy Low | **Live end to end on devnet:** quote → sign → co-sign → settle |
 | WBTC, WETH | Listed on chain, quoted live by the desk and open in the app |
 | HYPE, GOOGLx, NVDAx, SPYx, QQQx | On the launch list, shown as "Not open yet". Each one opens by itself once a market maker quotes it and governance has listed it on chain. |
-| All other assets | Shown faded as "Coming soon". They can't be opened, not even with a direct link. |
+| 19 more: other stocks, silver, gold, SKR and pre-IPO | Shown faded as "Coming soon". They can't be opened, not even with a direct link. |
 | Settlement price posting | Manual scripts today; an automated oracle job is next |
 
 **Honest caveats:** this is devnet with a test USDC mint and test tokens. The real GOOGLx, NVDAx, SPYx and QQQx are made with Solana's newer token program (Token-2022), which our program can't hold yet. The Alpaca feed is indicative, not consolidated OPRA. Pre-IPO pricing comes from a synthetic chain.
@@ -236,9 +236,10 @@ Key files: `src/data/markets.ts` (the launch list, names and icons), `src/pages/
 `src/data/markets.ts` has two lists. `LAUNCH` is what people can trade, in the order the pages show it. `SOON` is what they only see, faded, under "Coming soon". To open another asset, move it from one list to the other.
 
 - An asset on the launch list opens once the backend says that it is listed on chain and that a market maker trades it. Until then its row says "Not open yet".
+- An asset on neither list isn't shown, and a direct link to it leads to the list of all assets. This is how Ondo's tokens of the four launch shares are left out (GOOGLon, NVDAon, SPYon and QQQon): each share is there once, as the token of xStocks.
 - Orders that exist already stay on the Dashboard and can be settled, whatever their asset.
 - The lists only decide what this app offers. What can be traded at all is up to governance, which lists assets on chain, and to the market makers.
-- The mobile app has a launch list of its own, in its `src/data/assets.ts`. Change both.
+- The mobile app has a launch list of its own, in its `src/data/assets.ts`, and shows nothing but that. Change both.
 
 ### Deploy
 
